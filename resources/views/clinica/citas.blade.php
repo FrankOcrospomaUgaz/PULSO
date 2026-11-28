@@ -12,7 +12,7 @@
                     <div class="col s12 l5"><span class="card-title"><i class="fa-regular fa-calendar-check left"></i>Citas y reservas</span></div>
                     <div class="col s12 l7 right-align">
                         <a class="btn-flat" href="{{ route('horarios-clinicos.index') }}"><i class="fa-regular fa-clock left"></i>Horarios</a>
-                        <a class="btn-flat" href="{{ route('calendario-citas.index') }}"><i class="fa-regular fa-calendar left"></i>Calendario</a>
+                        <a class="btn-flat btn-cargar-crud" href="{{ route('calendario-citas.index') }}" data-titulo="Calendario de citas" data-icono="fa-regular fa-calendar left"><i class="fa-regular fa-calendar left"></i>Calendario</a>
                         <a class="btn-flat" href="{{ route('report.citas.index') }}"><i class="fa-solid fa-chart-column left"></i>Reportes</a>
                         <a class="btn-flat" href="{{ route('avisos-clinicos.index') }}"><i class="fa-regular fa-bell left"></i>Avisos</a>
                     </div>

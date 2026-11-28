@@ -7,6 +7,43 @@
             box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
         }
 
+        #resumen-dia > .row.flex {
+            display: flex;
+            align-items: stretch;
+            flex-wrap: wrap;
+        }
+
+        #resumen-dia > .row.flex > .col {
+            display: flex;
+        }
+
+        #resumen-dia .ingresos-card,
+        #resumen-dia .stock-card {
+            width: 100%;
+            flex: 1 1 auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #resumen-dia .ingresos-card .card-content,
+        #resumen-dia .stock-card .card-content {
+            flex: 1 1 auto;
+            height: auto !important;
+            overflow-y: auto;
+            min-height: 0;
+        }
+
+        #resumen-dia .ingresos-card .card-content {
+            color: #fff !important;
+        }
+
+        #resumen-dia .ingresos-card .card-title,
+        #resumen-dia .ingresos-card ul,
+        #resumen-dia .ingresos-card li,
+        #resumen-dia .ingresos-card li span {
+            color: #fff !important;
+        }
+
         #resumen-dia .card-content {
             padding-top: 12px !important;
             padding-bottom: 12px !important;
@@ -295,8 +332,8 @@
 
                                         {{-- CARD IZQUIERDA --}}
                                         <div class="col s12 m12 l3">
-                                            <div class="card minicard bg-secondary rounded-card">
-                                                <div class="card-content white-text" style="height:348px; overflow-y:auto;">
+                                            <div class="card minicard bg-secondary rounded-card ingresos-card">
+                                                <div class="card-content white-text">
                                                     <span class="card-title white-text">Ingresos por medio de pago</span>
                                                     <ul class="without-bottom white-text">
                                                         @forelse ($resumenMetodosPago as $medio)
@@ -381,7 +418,7 @@
                                         {{-- CARD DERECHA --}}
                                         <div class="col s12 m12 l4">
                                             <div class="card minicard bg-secondary rounded-card stock-card">
-                                                <div class="card-content white-text" style="height:348px; overflow-y:auto;">
+                                                <div class="card-content white-text">
                                                     <span class="card-title white-text">
                                                         Stock bajo
                                                         <i class="fa-solid fa-triangle-exclamation right white-text"></i>

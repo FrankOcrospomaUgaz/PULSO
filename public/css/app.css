@@ -637,10 +637,21 @@ th {
 
 
 .modal {
-
     border-radius: 30px;
     width: 80%;
-    max-height: 73%;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Centra los modales de contenido y deja que su contenido largo se desplace. */
+.modal:not(.bottom-sheet) {
+    top: 50% !important;
+}
+
+.modal:not(.bottom-sheet).open {
+    transform: translateY(-50%) scale(1) !important;
 }
 
 #loading-screen {

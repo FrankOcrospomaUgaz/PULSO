@@ -43,6 +43,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Inicializar Materialize
     M.AutoInit();
+    inicializarCalendarioClinico(document);
 
     inicializarEventosDeMovimiento();
 
@@ -6965,6 +6966,30 @@ function restaurarBreadcrumbMovcaja() {
     actualizarCabecera(iconoMovcaja, 'Caja chica', '/movcaja');
 }
 
+function inicializarCalendarioClinico(contenedor = document) {
+    if (window.calendarioClinicoInstance) {
+        window.calendarioClinicoInstance.destroy();
+        window.calendarioClinicoInstance = null;
+    }
+
+    const calendario = contenedor.querySelector('#clinical-calendar');
+    if (!calendario || !window.FullCalendar || typeof window.FullCalendar.Calendar !== 'function') {
+        return;
+    }
+
+    window.calendarioClinicoInstance = new window.FullCalendar.Calendar(calendario, {
+        initialView: 'timeGridWeek',
+        locale: 'es',
+        nowIndicator: true,
+        slotMinTime: '07:00:00',
+        slotMaxTime: '21:00:00',
+        height: 'auto',
+        events: calendario.dataset.eventsUrl,
+    });
+
+    window.calendarioClinicoInstance.render();
+}
+
 function cargarContenidoDinamicamente(url) {
     let urlNavegacion = url;
     try {
@@ -7071,9 +7096,11 @@ function cargarContenidoDinamicamente(url) {
             if (contenedor) {
                 M.AutoInit(contenedor);
                 inicializarModalesConScroll(contenedor);
+                inicializarCalendarioClinico(contenedor);
             } else {
                 M.AutoInit();
                 inicializarModalesConScroll(document);
+                inicializarCalendarioClinico(document);
             }
 
 

@@ -154,6 +154,10 @@ textarea.materialize-textarea:focus:not([readonly]) {
 #modal.modal {
     width: min(94vw, 1280px);
     max-height: 88vh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
 }
 
 .modal .modal-content {
