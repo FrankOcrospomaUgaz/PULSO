@@ -10,6 +10,7 @@ use App\Models\Turno;
 use App\Models\Sucursal;
 use App\Models\Conceptopago;
 use App\Models\CuentaCobrarpagar;
+use App\Models\CitaClinica;
 use App\Http\Requests\MovcajaRequest;
 use App\Models\Anulacion;
 use App\Models\Banco;
@@ -193,6 +194,16 @@ class MovcajaController extends Controller
         $egresos = $movimientosFiltrados->where('conceptopago.tipo', 'Egreso');
 
         $hoy = Carbon::today();
+        $citasClinicasHoy = CitaClinica::query()
+            ->where('sucursal_id', $sucursal->id)
+            ->whereDate('inicio', $hoy->toDateString());
+        $citasHoyCount = (clone $citasClinicasHoy)
+            ->whereIn('estado', ['RESERVADA', 'CONFIRMADA'])
+            ->count();
+        $atencionesHoyCount = (clone $citasClinicasHoy)
+            ->where('estado', 'ATENDIDA')
+            ->count();
+
         $movimientosHoy = $movimientosFiltrados->whereBetween(
             'created_at',
             [$hoy->startOfDay(), $hoy->endOfDay()]
@@ -291,7 +302,9 @@ class MovcajaController extends Controller
             'cobrarTotal',
             'deudasCount',
             'deudasTotal',
-            'stockBajo'
+            'stockBajo',
+            'citasHoyCount',
+            'atencionesHoyCount'
         ));
     }
 

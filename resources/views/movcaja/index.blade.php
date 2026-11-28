@@ -311,13 +311,56 @@
                                             </div>
                                         </div>
 
-                                        {{-- CARDS CENTRALES --}} <div class="col s12 m12 l5">
-                                            <div class="row without-tb"> @php $cardsCentro = [ [ "titulo" => "Cuentas por cobrar", "valor" => $cobrarCount ?? 0, "icon" => "hand-holding-dollar", "sub" => "PEN " . number_format($cobrarTotal ?? 0, 2), "url" => route('cuentas.cobrar.index'), "dataTitulo" => "Cuentas por cobrar", "dataIcono" => "fa-solid fa-hand-holding-dollar left" ], [ "titulo" => "Cuentas por pagar", "valor" => $deudasCount ?? 0, "icon" => "coins", "sub" => "PEN " . number_format($deudasTotal ?? 0, 2), "url" => route('cuentas.pagar.index'), "dataTitulo" => "Cuentas por pagar", "dataIcono" => "fa-solid fa-coins left" ], ]; @endphp @foreach ($cardsCentro as $card)
+                                        {{-- CARDS CENTRALES --}}
+                                        <div class="col s12 m12 l5">
+                                            <div class="row without-tb">
+                                                @php
+                                                    $fechaHoy = now()->toDateString();
+                                                    $cardsCentro = [
+                                                        [
+                                                            'titulo' => 'Citas programadas hoy',
+                                                            'valor' => $citasHoyCount ?? 0,
+                                                            'icon' => 'calendar-day',
+                                                            'sub' => 'Reservadas o confirmadas',
+                                                            'url' => route('citas.index', ['fecha' => $fechaHoy]),
+                                                            'dataTitulo' => 'Agenda clínica | Citas de hoy',
+                                                            'dataIcono' => 'fa-solid fa-calendar-day left',
+                                                        ],
+                                                        [
+                                                            'titulo' => 'Atenciones completadas hoy',
+                                                            'valor' => $atencionesHoyCount ?? 0,
+                                                            'icon' => 'user-doctor',
+                                                            'sub' => 'Atenciones registradas',
+                                                            'url' => route('report.citas.index', ['desde' => $fechaHoy, 'hasta' => $fechaHoy]),
+                                                            'dataTitulo' => 'Reporte clínico | Atenciones de hoy',
+                                                            'dataIcono' => 'fa-solid fa-chart-column left',
+                                                        ],
+                                                        [
+                                                            'titulo' => 'Cuentas por cobrar',
+                                                            'valor' => $cobrarCount ?? 0,
+                                                            'icon' => 'hand-holding-dollar',
+                                                            'sub' => 'PEN ' . number_format($cobrarTotal ?? 0, 2),
+                                                            'url' => route('cuentas.cobrar.index'),
+                                                            'dataTitulo' => 'Cuentas por cobrar',
+                                                            'dataIcono' => 'fa-solid fa-hand-holding-dollar left',
+                                                        ],
+                                                        [
+                                                            'titulo' => 'Cuentas por pagar',
+                                                            'valor' => $deudasCount ?? 0,
+                                                            'icon' => 'coins',
+                                                            'sub' => 'PEN ' . number_format($deudasTotal ?? 0, 2),
+                                                            'url' => route('cuentas.pagar.index'),
+                                                            'dataTitulo' => 'Cuentas por pagar',
+                                                            'dataIcono' => 'fa-solid fa-coins left',
+                                                        ],
+                                                    ];
+                                                @endphp
+                                                @foreach ($cardsCentro as $card)
                                                     <div class="col s12 m6 l6">
                                                         <div class="card minicard bg-primary rounded-card">
                                                             <div class="card-content white-text" style="padding:16px!important">
                                                                 <span class="card-medium-title">
-                                                                    <font>{{ in_array($card['icon'], ['calendar-day','circle-arrow-up','coins','hand-holding-dollar']) ? number_format($card['valor'], 0) : number_format($card['valor'], 2) }}</font> <i
+                                                                    <font>{{ in_array($card['icon'], ['calendar-day', 'user-doctor', 'circle-arrow-up', 'coins', 'hand-holding-dollar']) ? number_format($card['valor'], 0) : number_format($card['valor'], 2) }}</font> <i
                                                                         class="fa-solid fa-{{ $card['icon'] }} right"></i>
                                                                 </span>
                                                                 <p class="bold truncate">{{ $card['titulo'] }}</p>
