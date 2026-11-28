@@ -62,6 +62,10 @@ nav .nav-content i {
     box-shadow: 14px 0 42px rgba(17, 25, 50, .16);
 }
 
+#slide-out.sidenav {
+    width: min(350px, 88vw);
+}
+
 .sidenav li > a,
 .sidenav .subheader {
     color: var(--pulso-ink);
