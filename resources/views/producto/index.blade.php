@@ -84,22 +84,14 @@
                                 <thead class="thead-custom">
                                     <tr>
                                         <th class="no-hide">Código</th>
-                                        <th class="no-hide">Descripción</th>
-                                        <th class="no-hide">Clasificación</th>
-                                        <th>Tipo</th>
+                                        <th class="no-hide">Medicamento o producto</th>
                                         <th class="no-hide">Categoría</th>
-                                        <th class="no-hide">Situación</th>
+                                        <th>Marca</th>
+                                        <th>Unidad</th>
+                                        <th>P. compra</th>
                                         <th class="no-hide">P. venta</th>
                                         <th>Moneda</th>
-                                        <th>Complemento</th>
-                                        <th>Unidad Base</th>
-                                        <th>Peso</th>
-                                        <th class="no-hide">Kárdex</th>
-                                        <th>Marca</th>
-                                        <th>Abreviatura</th>
-                                        <th>Compuesto</th>
-                                        <th>Medida peso</th>
-                                        <th>P. compra</th>
+                                        <th class="no-hide">Estado</th>
                                         <th>Operaciones</th>
                                     </tr>
                                 </thead>
@@ -108,44 +100,17 @@
                                         <tr>
                                             <td>{{ $producto->codigo }}</td>
                                             <td>{{ $producto->descripcion }}</td>
+                                            <td>{{ $producto->categorium?->descripcion ?? '—' }}</td>
+                                            <td>{{ $producto->marca?->nombre ?? '—' }}</td>
+                                            <td>{{ $producto->unidad?->descripcion ?? '—' }}</td>
+                                            <td>{{ $producto->relListaUnidadSucursal?->preciocompra ?? '—' }}</td>
+                                            <td>{{ $producto->relListaUnidadSucursal?->precioventa ?? '—' }}</td>
+                                            <td>{{ $producto->relListaUnidadSucursal?->moneda ?? 'PEN' }}</td>
                                             <td>
                                                 <span
-                                                    class="new badge {{ $producto->clasificacion == 'Bien' ? 'purple' : 'red' }}"
-                                                    data-badge-caption="{{ $producto->clasificacion }}"></span>
+                                                    class="new badge {{ $producto->relProductosucursal?->situacion == 'Activado' ? 'green' : 'red' }}"
+                                                    data-badge-caption="{{ $producto->relProductosucursal?->situacion ?? 'Sin estado' }}"></span>
                                             </td>
-                                            <td>
-                                                <span
-                                                    class="new badge {{ $producto->tipo == 'Producto final' ? 'yellow' : 'red' }}"
-                                                    data-badge-caption="{{ $producto->tipo }}" style="color: black"></span>
-                                            </td>
-                                            <td>{{ $producto->categorium->descripcion }}</td>
-                                            <td>
-                                                <span
-                                                    class="new badge {{ $producto->relProductosucursal->situacion == 'Activado' ? 'green' : 'red' }}"
-                                                    data-badge-caption="{{ $producto->relProductosucursal->situacion  }}"></span>
-                                            </td>
-
-                                            <td class="inpt-cantidad-mc ">
-                                                {{ $producto->relListaUnidadSucursal?->precioventa ?? 'N/A' }}
-                                            </td>
-                                            <td>{{ $producto->relListaUnidadSucursal?->moneda ?? 'N/A' }}</td>
-                                            <td>
-                                                <span
-                                                    class="new badge {{ $producto->complemento == 'No permite' ? 'blue' : 'red' }}"
-                                                    data-badge-caption="{{ $producto->complemento  }}"></span>
-                                            </td>
-
-                                            <td>{{ $producto->unidad->descripcion }}</td>
-                                            <td>{{ $producto->peso }}</td>
-                                            <td>{{ $producto->kardex == 'N' ? 'No' : 'Si' }}</td>
-
-                                            <td>{{ $producto->marca_id }}</td>
-
-                                            <td>{{ $producto->abreviatura }}</td>
-                                            <td>{{ $producto->compuesto == 'N' ? 'No' : 'Si'  }}</td>
-                                            <td>{{ $producto->medidapeso->descripcion ?? '' }}</td>
-
-                                            <td>{{ $producto->relListaUnidadSucursal?->preciocompra }}</td>
 
                                             <td>
                                                 @foreach ($operaciones as $operacion)

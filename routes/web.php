@@ -191,13 +191,18 @@ Route::get('/conceptos-pago-por-tipo/{tipo}', [App\Http\Controllers\ConceptoPago
         Route::delete($path.'/{id}', [$controller, 'destroy'])->defaults('type', $type)->whereNumber('id')->name($type.'.destroy');
     }
     Route::get('/citas', [App\Http\Controllers\ClinicaController::class, 'citas'])->name('citas.index');
+    Route::get('/autocomplete/pacientes-clinicos', [App\Http\Controllers\ClinicaController::class, 'autocompletePacientes'])->name('autocomplete.pacientes-clinicos');
+    Route::get('/autocomplete/profesionales-clinicos', [App\Http\Controllers\ClinicaController::class, 'autocompleteProfesionales'])->name('autocomplete.profesionales-clinicos');
     Route::get('/citas/disponibilidad', [App\Http\Controllers\ClinicaController::class, 'disponibilidad'])->name('citas.disponibilidad');
     Route::post('/citas', [App\Http\Controllers\ClinicaController::class, 'reservar'])->name('citas.store');
     Route::patch('/citas/{id}/estado', [App\Http\Controllers\ClinicaController::class, 'estado'])->whereNumber('id')->name('citas.estado');
     Route::get('/horarios-clinicos', [App\Http\Controllers\ClinicaController::class, 'horarios'])->name('horarios-clinicos.index');
     Route::post('/horarios-clinicos', [App\Http\Controllers\ClinicaController::class, 'guardarHorario'])->name('horarios-clinicos.store');
+    Route::put('/horarios-clinicos/{id}', [App\Http\Controllers\ClinicaController::class, 'actualizarHorario'])->whereNumber('id')->name('horarios-clinicos.update');
     Route::delete('/horarios-clinicos/{id}', [App\Http\Controllers\ClinicaController::class, 'eliminarHorario'])->whereNumber('id')->name('horarios-clinicos.destroy');
     Route::get('/avisos-clinicos', [App\Http\Controllers\ClinicaController::class, 'avisos'])->name('avisos-clinicos.index');
+    Route::get('/avisos-clinicos/exportar/excel', [App\Http\Controllers\ClinicaController::class, 'exportarAvisosExcel'])->name('avisos-clinicos.exportar.excel');
+    Route::get('/avisos-clinicos/exportar/pdf', [App\Http\Controllers\ClinicaController::class, 'exportarAvisosPdf'])->name('avisos-clinicos.exportar.pdf');
     Route::post('/avisos-clinicos/{id}/resolver', [App\Http\Controllers\ClinicaController::class, 'resolverAviso'])->whereNumber('id')->name('avisos-clinicos.resolver');
     Route::post('/avisos-clinicos/{id}/reenviar', [App\Http\Controllers\ClinicaController::class, 'reenviarAviso'])->whereNumber('id')->name('avisos-clinicos.reenviar');
     Route::get('/farmacia/reportes', [App\Http\Controllers\FarmaciaReportController::class, 'index'])->name('farmacia.reportes.index');
@@ -205,6 +210,7 @@ Route::get('/conceptos-pago-por-tipo/{tipo}', [App\Http\Controllers\ConceptoPago
     Route::get('/calendario/citas', [App\Http\Controllers\ClinicaController::class, 'calendario'])->name('calendario-citas.index');
     Route::get('/calendario/citas/eventos', [App\Http\Controllers\ClinicaController::class, 'eventosCalendario'])->name('calendario-citas.eventos');
     Route::get('/report/citas', [App\Http\Controllers\ClinicaController::class, 'reporte'])->name('report.citas.index');
+    Route::get('/report/citas/exportar/{reporte}/{formato}', [App\Http\Controllers\ClinicaController::class, 'exportarReporteCitas'])->where('reporte', 'citas|asistencia|profesionales|servicios|pacientes')->where('formato', 'pdf|excel')->name('report.citas.exportar');
 
 
     Route::get('movcajaentrada/{cajaId}/{operacion}', [App\Http\Controllers\MovcajaController::class, 'create'])->name('movcaja.ingreso');
@@ -239,10 +245,10 @@ Route::get('/conceptos-pago-por-tipo/{tipo}', [App\Http\Controllers\ConceptoPago
     Route::get('movalmacen/{id}/detalles', [App\Http\Controllers\MovalmacenController::class, 'verDetalles'])->name('movalmacen.verDetalles');
     Route::delete('movalmacen/{id}/anular', [App\Http\Controllers\MovalmacenController::class, 'anular'])->name('movalmacen.anular');
 
-    Route::get('categoria/{id}/activar', [App\Http\Controllers\IgvController::class, 'activar'])->name('categoria.activar');
-    Route::get('categoria/{id}/desactivar', [App\Http\Controllers\IgvController::class, 'desactivar'])->name('categoria.desactivar');
-    Route::post('/categoria/subir/{id}', [App\Http\Controllers\MenuopcioneController::class, 'moveOrder'])->name('categoria.subir');
-    Route::post('/categoria/bajar/{id}', [App\Http\Controllers\MenuopcioneController::class, 'moveOrder'])->name('categoria.bajar');
+    Route::get('categoria/{id}/activar', [App\Http\Controllers\CategoriumController::class, 'activar'])->name('categoria.activar');
+    Route::get('categoria/{id}/desactivar', [App\Http\Controllers\CategoriumController::class, 'desactivar'])->name('categoria.desactivar');
+    Route::post('/categoria/subir/{id}', [App\Http\Controllers\CategoriumController::class, 'moveOrder'])->defaults('direction', 'Subir')->name('categoria.subir');
+    Route::post('/categoria/bajar/{id}', [App\Http\Controllers\CategoriumController::class, 'moveOrder'])->defaults('direction', 'Bajar')->name('categoria.bajar');
 
 
 

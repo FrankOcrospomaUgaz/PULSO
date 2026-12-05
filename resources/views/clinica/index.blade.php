@@ -5,53 +5,64 @@
 @endsection
 
 @section('content')
-    <div class="main-body">
+    <div class="main-body clinica-crud-page">
         <div class="row" style="margin-top:0">
             <div class="col s12">
                 <div class="card main-content">
                     <div class="card-content">
-                        <div class="row" id="filtros" style="display:flex;align-items:center;flex-wrap:wrap;margin-bottom:4px">
-                            <div class="col s12 m7">
-                                <form method="GET" action="{{ route($type.'.index') }}" style="display:flex;align-items:flex-start;gap:8px">
-                                    <div class="input-field" style="flex:1;margin-top:0">
-                                        <input type="text" id="search-input" name="q" value="{{ $search }}" placeholder="Buscar...">
-                                        <label for="search-input" class="{{ $search ? 'active' : '' }}">Buscar por nombre, documento o contacto</label>
-                                    </div>
-                                    <button class="btn waves-effect waves-light btn-buscar" type="submit" aria-label="Buscar">
-                                        <i class="fa-solid fa-magnifying-glass white-text"></i>
-                                    </button>
-                                </form>
+                        <form id="clinica-crud-filter-form" method="GET" action="{{ route($type.'.index') }}">
+                            <div class="row" id="filtros" style="display:flex;align-items:flex-end;flex-wrap:wrap;margin:0 -0.75rem 4px">
+                                <div class="input-field col s12 m6 l4" style="margin-top:0">
+                                    <input type="text" id="search-input" name="q" value="{{ $search }}" placeholder="Nombre, documento o contacto">
+                                    <label for="search-input" class="active">Buscar</label>
+                                </div>
+                                <div class="col s12 m2 l1 clinica-search-action">
+                                    <button class="btn waves-effect waves-light btn-buscar" type="submit" aria-label="Buscar"><i class="fa-solid fa-magnifying-glass"></i></button>
+                                </div>
+                                <div class="input-field col s12 m4 l3">
+                                    @if($type==='pacientes')
+                                        <select name="notificaciones" id="clinica-filter-notificaciones">
+                                            <option value="">Todos</option>
+                                            <option value="1" @selected(($filters['notificaciones'] ?? '')==='1')>Autorizaron avisos</option>
+                                            <option value="0" @selected(($filters['notificaciones'] ?? '')==='0')>Sin autorización</option>
+                                        </select>
+                                        <label for="clinica-filter-notificaciones">Avisos</label>
+                                    @else
+                                        <select name="activo" id="clinica-filter-activo">
+                                            <option value="">Todos</option>
+                                            <option value="1" @selected(($filters['activo'] ?? '')==='1')>Activos</option>
+                                            <option value="0" @selected(($filters['activo'] ?? '')==='0')>Inactivos</option>
+                                        </select>
+                                        <label for="clinica-filter-activo">Situación</label>
+                                    @endif
+                                </div>
+                                <div class="col s12 m12 l4 right-align clinica-new-action">
+                                    <a href="{{ route($type.'.create') }}" class="btn waves-effect waves-light btn-crear" data-titulo="{{ $title }} | Nuevo">
+                                        <i class="fa-solid fa-plus left"></i>NUEVO
+                                    </a>
+                                </div>
                             </div>
-                            <div class="col s12 m5 right-align" style="margin-top:0">
-                                <a href="{{ route($type.'.create') }}" class="btn waves-effect waves-light btn-crear" style="border-radius:10px">
-                                    <i class="fa-solid fa-plus left"></i>Nuevo registro
-                                </a>
-                            </div>
-                        </div>
-
-                        <div class="row valign-wrapper" style="margin:0 0 10px">
-                            <div class="col s12 left-align valign-wrapper" style="padding-left:13px">
-                                <span style="margin-right:8px">Registros por página:</span>
-                                <form method="GET" action="{{ route($type.'.index') }}" style="display:flex;align-items:center;gap:8px">
-                                    <input type="hidden" name="q" value="{{ $search }}">
-                                    <select name="perPage" class="browser-default" onchange="this.form.submit()">
+                            <div class="row" style="display:flex;align-items:center;flex-wrap:wrap;margin:0 0 10px">
+                                <div class="col s12 left-align" style="display:flex;align-items:center;gap:8px;padding-left:13px">
+                                    <label for="clinica-per-page" style="color:#18233f;white-space:nowrap">Registros por página:</label>
+                                    <select id="clinica-per-page" name="perPage" class="browser-default" style="width:90px">
                                         @foreach([10,25,50,100] as $pageSize)
-                                            <option value="{{ $pageSize }}" @selected($rows->perPage()==$pageSize)>{{ $pageSize }}</option>
+                                            <option value="{{ $pageSize }}" @selected($perPage===$pageSize)>{{ $pageSize }}</option>
                                         @endforeach
                                     </select>
-                                </form>
+                                </div>
                             </div>
-                        </div>
+                        </form>
 
                         @if(session('success'))<div class="card-panel green lighten-5 green-text text-darken-3">{{ session('success') }}</div>@endif
                         @if(session('error'))<div class="card-panel red lighten-5 red-text text-darken-3">{{ session('error') }}</div>@endif
 
-                        <div class="table-wrapper">
+                        <div id="tb-container" class="table-wrapper">
                             <div class="table-scroll" style="overflow-x:auto">
-                                <table class="highlight striped centered" style="width:max-content;min-width:100%">
+                                <table id="data-table" class="highlight striped centered" style="width:max-content;min-width:100%">
                                     <thead class="thead-custom"><tr>
                                         <th class="no-hide">No.</th>
-                                        @if($type==='servicios-clinicos')<th>Servicio</th><th>Duración</th><th>Precio</th><th>Estado</th>
+                                        @if($type==='servicios-clinicos')<th>Servicio</th><th>Especialidad</th><th>Duración</th><th>Precio</th><th>Estado</th>
                                         @elseif($type==='profesionales')<th>Profesional</th><th>Especialidad</th><th>Contacto</th><th>Estado</th>
                                         @else<th>Paciente</th><th>Documento</th><th>Fecha nac.</th><th>Contacto</th><th>Padre, madre o tutor</th>@endif
                                         <th class="no-hide">Operaciones</th>
@@ -61,7 +72,7 @@
                                             <tr>
                                                 <td>{{ $rows->firstItem()+$loop->index }}</td>
                                                 @if($type==='servicios-clinicos')
-                                                    <td>{{ $row->nombre }}</td><td>{{ $row->duracion_minutos }} min</td><td>S/ {{ number_format($row->precio,2) }}</td>
+                                                    <td>{{ $row->nombre }}</td><td>{{ $row->especialidad }}</td><td>{{ $row->duracion_minutos }} min</td><td>S/ {{ number_format($row->precio,2) }}</td>
                                                     <td><span class="new badge {{ $row->activo?'green':'red' }}" data-badge-caption="{{ $row->activo?'Activo':'Inactivo' }}"></span></td>
                                                 @elseif($type==='profesionales')
                                                     <td>{{ $row->nombres }} {{ $row->apellidos }}</td><td>{{ $row->especialidad }}</td><td>{{ $row->telefono ?: '—' }}<br>{{ $row->email ?: '' }}</td>
@@ -93,7 +104,7 @@
 
                         <div class="row" style="margin-bottom:0">
                             <div class="col s12 m6"><p>Mostrando {{ $rows->firstItem() ?? 0 }} a {{ $rows->lastItem() ?? 0 }} de {{ $rows->total() }} registros</p></div>
-                            <div class="col s12 m6 right-align">{{ $rows->links() }}</div>
+                            <div class="col s12 m6 right-align clinica-crud-pagination">{{ $rows->links() }}</div>
                         </div>
                     </div>
                 </div>

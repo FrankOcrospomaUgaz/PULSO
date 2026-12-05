@@ -85,7 +85,6 @@
                                         <th class="no-hide">No</th>
                                         <th class="no-hide">Descripción</th>
                                         <th>Abreviatura</th>
-                                        <th>Tipo carta</th>
                                         <th>Imagen</th>
                                         <th class="no-hide">Situación</th>
                                         <th class="no-hide">Operaciones</th>
@@ -97,8 +96,13 @@
                                             <td>{{ $categoria->id }}</td>
                                             <td>{{ $categoria->descripcion }}</td>
                                             <td>{{ $categoria->abreviatura }}</td>
-                                            <td>{{ $categoria->relCategoriasucursal?->tipocarta }}</td>
-                                            <td><img src="{{ $categoria->imagen }}" alt="Imagen" width="50"></td>
+                                            <td>
+                                                @if (trim((string) $categoria->imagen) !== '')
+                                                    <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($categoria->imagen) }}" alt="Imagen de {{ $categoria->descripcion }}" width="50">
+                                                @else
+                                                    —
+                                                @endif
+                                            </td>
                                             
                                              <td>
                                                 <span class="new badge {{ $categoria->relCategoriasucursal?->situacion == 'A' ? 'green' : 'red' }}"
@@ -107,7 +111,33 @@
                                             <td>
                                                 @foreach ($operaciones as $operacion)
                                                     @if ($operacion->tipo == 'Registro')
-                                                        @if ($operacion->accion === 'categoria.destroy')
+                                                        @if ($operacion->accion === 'categoria.activar' && $categoria->relCategoriasucursal?->situacion !== 'A')
+                                                            <a href="{{ route($operacion->accion, $categoria->id) }}"
+                                                                class="btn-floating {{ $operacion->color }} darken-1 waves-light btn-activar tooltipped"
+                                                                data-position="top" data-tooltip="{{ $operacion->descripcion }}">
+                                                                {!! $operacion->imagen !!}
+                                                            </a>
+                                                        @elseif ($operacion->accion === 'categoria.desactivar' && $categoria->relCategoriasucursal?->situacion === 'A')
+                                                            <a href="{{ route($operacion->accion, $categoria->id) }}"
+                                                                class="btn-floating {{ $operacion->color }} darken-1 waves-light btn-activar tooltipped"
+                                                                data-position="top" data-tooltip="{{ $operacion->descripcion }}">
+                                                                {!! $operacion->imagen !!}
+                                                            </a>
+                                                        @elseif ($operacion->accion === 'categoria.subir' && $categoria->id != $firstCategoryId)
+                                                            <a href="{{ route($operacion->accion, $categoria->id) }}"
+                                                                class="btn-floating {{ $operacion->color }} darken-1 waves-light move-order tooltipped"
+                                                                data-url="{{ route($operacion->accion, $categoria->id) }}"
+                                                                data-position="top" data-tooltip="{{ $operacion->descripcion }}">
+                                                                <i class="fa-solid fa-arrow-up"></i>
+                                                            </a>
+                                                        @elseif ($operacion->accion === 'categoria.bajar' && $categoria->id != $lastCategoryId)
+                                                            <a href="{{ route($operacion->accion, $categoria->id) }}"
+                                                                class="btn-floating {{ $operacion->color }} darken-1 waves-light move-order tooltipped"
+                                                                data-url="{{ route($operacion->accion, $categoria->id) }}"
+                                                                data-position="top" data-tooltip="{{ $operacion->descripcion }}">
+                                                                <i class="fa-solid fa-arrow-down"></i>
+                                                            </a>
+                                                        @elseif ($operacion->accion === 'categoria.destroy')
                                                             {{-- <form action="{{ route($operacion->accion, $categoria->id) }}"
                                                                 method="POST" class="delete-form" style="display: inline;">
                                                                 @csrf
@@ -118,7 +148,7 @@
                                                                     {!! $operacion->imagen !!}
                                                                 </button>
                                                             </form> --}}
-                                                        @else
+                                                        @elseif (!in_array($operacion->accion, ['categoria.activar', 'categoria.desactivar', 'categoria.subir', 'categoria.bajar']))
                                                             <a href="{{ route($operacion->accion, $categoria->id) }}"
                                                                 class="btn-floating {{ $operacion->color }} darken-1 waves-light btn-crear"
                                                                 data-tooltip="{{ $operacion->descripcion }}">

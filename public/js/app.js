@@ -3,6 +3,23 @@
 
 let codigoGenerado = null;
 
+function inicializarEtiquetasFlotantes(contenedor = document) {
+    const fields = contenedor.querySelectorAll('.input-field > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), .input-field > textarea');
+    fields.forEach(field => {
+        const parent = field.parentElement;
+        const label = field.id
+            ? parent.querySelector(`label[for="${CSS.escape(field.id)}"]`)
+            : (field.nextElementSibling?.tagName === 'LABEL' ? field.nextElementSibling : null);
+        if (!label) return;
+
+        // Keep labels floated from the start, like the search filters, so they
+        // never sit on top of input text in blank or prefilled forms.
+        label.classList.add('active');
+        if (field.dataset.floatingLabelInitialized === 'true') return;
+        field.dataset.floatingLabelInitialized = 'true';
+    });
+}
+
 // Filtro AJAX para Huesped
 function filterHuesped() {
     const tipoPersona = document.getElementById('tipopersona').value;
@@ -43,7 +60,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Inicializar Materialize
     M.AutoInit();
+    M.updateTextFields();
+    inicializarEtiquetasFlotantes(document);
+    inicializarModalNuevaCita(document);
     inicializarCalendarioClinico(document);
+    inicializarAutocompletesClinicos(document);
+    inicializarFormularioCitaClinica(document);
+    inicializarAccionesCitas(document);
 
     inicializarEventosDeMovimiento();
 
@@ -72,6 +95,48 @@ document.addEventListener('DOMContentLoaded', function () {
             } else {
                 mostrarMensajeError('Por favor ingrese un DNI válido.');
             }
+        }
+
+        const buscarDocumentoClinico = event.target.closest('.clinica-document-search');
+        if (buscarDocumentoClinico) {
+            event.preventDefault();
+            const form = buscarDocumentoClinico.closest('form');
+            const documentType = form?.querySelector('[name="tipo_documento"]')?.value;
+            const documentInput = form?.querySelector('[name="numero_documento"]');
+            const dni = documentInput?.value.trim() || '';
+            if (documentType !== 'DNI') {
+                mostrarMensajeError('La búsqueda en línea está disponible para DNI.');
+                return;
+            }
+            if (!/^\d{8}$/.test(dni)) {
+                mostrarMensajeError('Ingresa un DNI válido de 8 dígitos.');
+                documentInput?.focus();
+                return;
+            }
+
+            const icon = buscarDocumentoClinico.querySelector('i');
+            buscarDocumentoClinico.disabled = true;
+            if (icon) icon.className = 'fa-solid fa-spinner fa-spin';
+            fetch(`/api/document-lookup/dni?dni=${encodeURIComponent(dni)}`, { headers: { Accept: 'application/json' } })
+                .then(async response => {
+                    const data = await response.json();
+                    if (!response.ok || data?.mensaje || data?.message || data?.code) {
+                        throw new Error(data?.mensaje || data?.message || 'No se encontraron datos para ese DNI.');
+                    }
+                    const nombres = form.querySelector('[name="nombres"]');
+                    const apellidos = form.querySelector('[name="apellidos"]');
+                    if (!data.nombres && !data.apepat && !data.apemat) throw new Error('No se encontraron datos para ese DNI.');
+                    if (nombres) nombres.value = data.nombres || '';
+                    if (apellidos) apellidos.value = `${data.apepat || ''} ${data.apemat || ''}`.trim();
+                    M.updateTextFields();
+                    inicializarEtiquetasFlotantes(form);
+                    M.toast({ html: 'Datos del DNI cargados.', classes: 'teal rounded' });
+                })
+                .catch(error => mostrarMensajeError(error.message || 'No se pudo consultar el DNI.'))
+                .finally(() => {
+                    buscarDocumentoClinico.disabled = false;
+                    if (icon) icon.className = 'fa-solid fa-magnifying-glass';
+                });
         }
 
         // 🔍 Buscar RUC
@@ -201,14 +266,18 @@ document.addEventListener('DOMContentLoaded', function () {
                                 autocompleteInstance.options.onAutocomplete(selectedText);
                             }
 
-                            document.getElementById("producto_autocomplete").value = "";
+                            if (e.target.id === 'producto_autocomplete') {
+                                document.getElementById('producto_autocomplete').value = '';
+                            }
 
 
                         }
                     }
                 } else {
                     // Si no hay opciones abiertas, ejecutamos la búsqueda
-                    selectFastAutocompleteOption(e.target);
+                    if (e.target.id === 'producto_autocomplete') {
+                        selectFastAutocompleteOption(e.target);
+                    }
                 }
             }
         }
@@ -3116,7 +3185,7 @@ function inicializarDataTablesPorSelector(selector = '.data-table, .data-table-2
                 autoWidth: false,
                 rowGroup: { dataSrc: 2 },
                 language: {
-                    emptyTable: "Ningún dato disponible en esta tabla",
+                    emptyTable: $table.data('emptyMessage') || "Ningún dato disponible en esta tabla",
                     search: "Buscar:",
                     paginate: { first: "Primero", last: "Último", next: "Siguiente", previous: "Anterior" },
                     lengthMenu: "Mostrar _MENU_ registros",
@@ -6811,6 +6880,12 @@ function enviarFormularioAjax(event) {
                     window.open(data.pdf_url, '_blank');
                 }
 
+                if (data.selection_item && data.selection_type && event.target.dataset.clinicaTargetInput) {
+                    actualizarSeleccionAutocompleteClinico(event.target.dataset.clinicaTargetInput, data.selection_item);
+                    event.target.dataset.clinicaTargetInput = '';
+                    return;
+                }
+
                 // Si existe una 'redirect_url', cargamos el contenido dinámico
                 if (data.redirect_url) {
                     if (esUrlMovcajaIndex(data.redirect_url)) {
@@ -6966,6 +7041,29 @@ function restaurarBreadcrumbMovcaja() {
     actualizarCabecera(iconoMovcaja, 'Caja chica', '/movcaja');
 }
 
+function inicializarModalNuevaCita(contenedor = document) {
+    const modal = contenedor.querySelector('#clinica-nueva-cita-modal') || document.getElementById('clinica-nueva-cita-modal');
+    if (!modal || !window.M?.Modal) return;
+    const instance = M.Modal.getInstance(modal) || M.Modal.init(modal, { preventScrolling: true });
+
+    contenedor.querySelectorAll('.clinica-open-new-appointment').forEach(button => {
+        if (button.dataset.modalInitialized === 'true') return;
+        button.dataset.modalInitialized = 'true';
+        button.addEventListener('click', () => {
+            const dateInput = modal.querySelector('#availability_date');
+            const calendarDate = window.calendarioClinicoInstance?.getDate();
+            if (dateInput && calendarDate) {
+                const localDate = new Date(calendarDate.getTime() - calendarDate.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+                if (localDate >= dateInput.min) {
+                    dateInput.value = localDate;
+                    dateInput.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            }
+            instance.open();
+        });
+    });
+}
+
 function inicializarCalendarioClinico(contenedor = document) {
     if (window.calendarioClinicoInstance) {
         window.calendarioClinicoInstance.destroy();
@@ -6977,6 +7075,47 @@ function inicializarCalendarioClinico(contenedor = document) {
         return;
     }
 
+    const modal = contenedor.querySelector('#clinica-cita-modal') || document.getElementById('clinica-cita-modal');
+    const modalInstance = modal && window.M?.Modal
+        ? (M.Modal.getInstance(modal) || M.Modal.init(modal, { preventScrolling: true }))
+        : null;
+    const estadoLabels = {
+        RESERVADA: 'Reservada', CONFIRMADA: 'Confirmada', ATENDIDA: 'Atendida',
+        CANCELADA: 'Cancelada', ANULADA: 'Anulada', NO_ASISTIO: 'No asistió', POSTERGADA: 'Postergada',
+    };
+    const setText = (id, value, empty = 'No especificado') => {
+        const element = modal?.querySelector(`#${id}`);
+        if (element) element.textContent = value || empty;
+    };
+    const estadoForm = modal?.querySelector('#clinica-cita-estado-form');
+    const estadoSelect = modal?.querySelector('#clinica-cita-nuevo-estado');
+    const postergarWrap = modal?.querySelector('#clinica-cita-postergar-wrap');
+    const nuevoInicio = modal?.querySelector('#clinica-cita-nuevo-inicio');
+    const opcionesPorEstado = {
+        RESERVADA: [['CONFIRMADA', 'Confirmar cita'], ['ATENDIDA', 'Marcar como atendida'], ['CANCELADA', 'Cancelar cita'], ['NO_ASISTIO', 'Marcar que no asistió'], ['POSTERGADA', 'Postergar cita']],
+        CONFIRMADA: [['ATENDIDA', 'Marcar como atendida'], ['CANCELADA', 'Cancelar cita'], ['NO_ASISTIO', 'Marcar que no asistió'], ['POSTERGADA', 'Postergar cita']],
+        POSTERGADA: [['CONFIRMADA', 'Confirmar cita'], ['CANCELADA', 'Cancelar cita'], ['POSTERGADA', 'Cambiar fecha']],
+    };
+
+    if (estadoSelect && estadoSelect.dataset.initialized !== 'true') {
+        estadoSelect.dataset.initialized = 'true';
+        estadoSelect.addEventListener('change', () => {
+            const debePostergar = estadoSelect.value === 'POSTERGADA';
+            if (postergarWrap) postergarWrap.style.display = debePostergar ? '' : 'none';
+            if (nuevoInicio) {
+                nuevoInicio.required = debePostergar;
+                if (!debePostergar) nuevoInicio.value = '';
+            }
+        });
+    }
+    if (estadoForm && estadoForm.dataset.ajaxInitialized !== 'true') {
+        estadoForm.dataset.ajaxInitialized = 'true';
+        estadoForm.addEventListener('submit', event => {
+            event.preventDefault();
+            enviarFormularioCitasAjax(estadoForm, 'POST', modal);
+        });
+    }
+
     window.calendarioClinicoInstance = new window.FullCalendar.Calendar(calendario, {
         initialView: 'timeGridWeek',
         locale: 'es',
@@ -6984,6 +7123,59 @@ function inicializarCalendarioClinico(contenedor = document) {
         slotMinTime: '07:00:00',
         slotMaxTime: '21:00:00',
         height: 'auto',
+        expandRows: true,
+        eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+        eventContent(info) {
+            const wrap = document.createElement('div');
+            wrap.className = 'clinica-evento-contenido';
+            const time = document.createElement('span');
+            time.className = 'clinica-evento-hora';
+            time.textContent = info.timeText;
+            const patient = document.createElement('strong');
+            patient.className = 'clinica-evento-paciente';
+            patient.textContent = info.event.title;
+            wrap.append(time, patient);
+            return { domNodes: [wrap] };
+        },
+        eventClick(info) {
+            if (!modal || !modalInstance) return;
+            info.jsEvent.preventDefault();
+            const event = info.event;
+            const props = event.extendedProps;
+            const dateFormatter = new Intl.DateTimeFormat('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            const timeFormatter = new Intl.DateTimeFormat('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false });
+            const when = `${dateFormatter.format(event.start)} · ${timeFormatter.format(event.start)}${event.end ? ` a ${timeFormatter.format(event.end)}` : ''}`;
+            setText('clinica-cita-titulo', props.paciente || event.title);
+            setText('clinica-cita-fecha', when, 'Fecha sin especificar');
+            setText('clinica-cita-paciente', props.paciente);
+            setText('clinica-cita-documento', props.documento ? `Documento: ${props.documento}` : '', 'Documento no registrado');
+            setText('clinica-cita-telefono', props.telefono ? `Teléfono: ${props.telefono}` : '', 'Teléfono no registrado');
+            setText('clinica-cita-email', props.email ? `Correo: ${props.email}` : '', 'Correo no registrado');
+            setText('clinica-cita-profesional', props.profesional);
+            setText('clinica-cita-especialidad', props.especialidad, 'Especialidad no especificada');
+            setText('clinica-cita-servicio', props.servicio);
+            setText('clinica-cita-duracion', props.duracion ? `Duración: ${props.duracion} minutos` : '', 'Duración no especificada');
+            setText('clinica-cita-precio', props.precio !== null && props.precio !== undefined ? `Precio: S/ ${Number(props.precio).toFixed(2)}` : '', 'Precio no especificado');
+            setText('clinica-cita-motivo', props.motivo);
+            setText('clinica-cita-notas', props.notas);
+            const status = modal.querySelector('#clinica-cita-estado');
+            if (status) {
+                status.textContent = estadoLabels[props.estado] || props.estado || 'Sin estado';
+                status.className = `clinica-cita-status cita-estado-${String(props.estado || '').toLowerCase()}`;
+            }
+
+            if (estadoForm && estadoSelect) {
+                estadoForm.action = modal.dataset.statusUrlTemplate.replace('__ID__', event.id);
+                estadoForm.elements.notas.value = props.notas || '';
+                modal.querySelector('label[for="clinica-cita-notas-update"]')?.classList.add('active');
+                estadoSelect.replaceChildren(new Option('Selecciona una acción', ''));
+                (opcionesPorEstado[props.estado] || []).forEach(([value, label]) => estadoSelect.add(new Option(label, value)));
+                estadoSelect.value = '';
+                estadoSelect.dispatchEvent(new Event('change'));
+                estadoForm.style.display = opcionesPorEstado[props.estado]?.length ? '' : 'none';
+            }
+            modalInstance.open();
+        },
         events: calendario.dataset.eventsUrl,
     });
 
@@ -7095,12 +7287,24 @@ function cargarContenidoDinamicamente(url) {
 
             if (contenedor) {
                 M.AutoInit(contenedor);
+                M.updateTextFields();
+                inicializarEtiquetasFlotantes(contenedor);
                 inicializarModalesConScroll(contenedor);
+                inicializarModalNuevaCita(contenedor);
                 inicializarCalendarioClinico(contenedor);
+                inicializarAutocompletesClinicos(contenedor);
+                inicializarFormularioCitaClinica(contenedor);
+                inicializarAccionesCitas(contenedor);
             } else {
                 M.AutoInit();
+                M.updateTextFields();
+                inicializarEtiquetasFlotantes(document);
                 inicializarModalesConScroll(document);
+                inicializarModalNuevaCita(document);
                 inicializarCalendarioClinico(document);
+                inicializarAutocompletesClinicos(document);
+                inicializarFormularioCitaClinica(document);
+                inicializarAccionesCitas(document);
             }
 
 
@@ -7965,6 +8169,7 @@ function setupRemoteAutocomplete($field, config) {
 
     const limit = config?.limit || parseInt($field.data('autocomplete-limit'), 10) || 12;
     const minLength = config?.minLength || parseInt($field.data('autocomplete-min'), 10) || 2;
+    const showAllOnFocus = config?.showAllOnFocus === true;
     const getParams = config?.getParams || function () {
         return config?.extraParams || {};
     };
@@ -8001,6 +8206,15 @@ function setupRemoteAutocomplete($field, config) {
         }, 200);
     });
 
+    if (showAllOnFocus) {
+        $field.off('focus.autocompleteRemote').on('focus.autocompleteRemote', function () {
+            const query = this.value.trim();
+            if (query.length === 0 || query.length >= minLength) {
+                fetchAutocompleteResults(element, url, query, getParams(), limit);
+            }
+        });
+    }
+
     $field.off('change.autocompleteRemote').on('change.autocompleteRemote', function () {
         const selectedLabel = this.value.trim();
         if (!selectedLabel) return;
@@ -8032,6 +8246,617 @@ function setupRemoteAutocomplete($field, config) {
             element._autocompleteOnSelect(item, selectedLabel, element);
         }
     });
+}
+
+function actualizarSeleccionAutocompleteClinico(inputId, item) {
+    const input = document.getElementById(inputId);
+    if (!input || !item) return;
+
+    const hidden = document.querySelector(input.dataset.idTarget);
+    if (!hidden) return;
+
+    input.value = item.label || item.value || item.text || '';
+    input.disabled = true;
+    hidden.value = item.id;
+    if (inputId === 'profesional_autocomplete') {
+        hidden.dataset.especialidad = item.especialidad || '';
+    }
+
+    const wrapper = input.closest('.clinica-selection-field');
+    const addButton = wrapper?.querySelector('.btn-agregar-clinico');
+    const clearButton = wrapper?.querySelector('.clinica-autocomplete-clear');
+    if (addButton) addButton.style.display = 'none';
+    if (clearButton) clearButton.style.display = 'inline-flex';
+
+    M.Autocomplete.getInstance(input)?.close();
+    hidden.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function inicializarAutocompletesClinicos(contenedor = document) {
+    contenedor.querySelectorAll('.clinica-autocomplete').forEach(input => {
+        const $input = $(input);
+        const hidden = document.querySelector(input.dataset.idTarget);
+        if (!hidden) return;
+
+        setupRemoteAutocomplete($input, {
+            url: input.dataset.autocompleteUrl,
+            minLength: 1,
+            limit: 10000,
+            showAllOnFocus: true,
+            onSelect: item => actualizarSeleccionAutocompleteClinico(input.id, item),
+        });
+
+        const wrapper = input.closest('.clinica-selection-field');
+        const addButton = wrapper?.querySelector('.btn-agregar-clinico');
+        const clearButton = wrapper?.querySelector('.clinica-autocomplete-clear');
+        if (hidden.value && input.value) {
+            input.disabled = true;
+            if (addButton) addButton.style.display = 'none';
+            if (clearButton) clearButton.style.display = 'inline-flex';
+        }
+
+        if (clearButton) {
+            clearButton.onclick = () => {
+                const instance = M.Autocomplete.getInstance(input);
+                instance?.close();
+                input.disabled = false;
+                input.value = '';
+                hidden.value = '';
+                if (input.id === 'profesional_autocomplete') delete hidden.dataset.especialidad;
+                if (addButton) addButton.style.display = 'inline-flex';
+                clearButton.style.display = 'none';
+                hidden.dispatchEvent(new Event('change', { bubbles: true }));
+                input.focus();
+            };
+        }
+    });
+}
+
+function inicializarFormularioCitaClinica(contenedor = document) {
+    const form = contenedor.querySelector('#cita-reserva-form');
+    const availability = contenedor.querySelector('#availability');
+    if (!form || !availability || form.dataset.availabilityInitialized === 'true') return;
+
+    const professional = form.elements.profesional_id;
+    const service = form.elements.servicio_id;
+    const patient = form.elements.paciente_id;
+    const start = form.elements.inicio;
+    const date = form.querySelector('#availability_date');
+    if (!professional || !service || !patient || !start || !date) return;
+    const serviceOptions = Array.from(service.querySelectorAll('option[data-especialidad]'))
+        .map(option => option.cloneNode(true));
+
+    form.dataset.availabilityInitialized = 'true';
+    let requestId = 0;
+    const loadSlots = async () => {
+        const current = ++requestId;
+        if (!professional.value || !date.value) {
+            availability.innerHTML = '<small class="grey-text">Elige un profesional y una fecha para consultar su disponibilidad.</small>';
+            return;
+        }
+
+        const params = new URLSearchParams({
+            profesional_id: professional.value,
+            fecha: date.value,
+        });
+        if (service.value) params.set('servicio_id', service.value);
+        if (patient.value) params.set('paciente_id', patient.value);
+        availability.innerHTML = '<small class="grey-text">Consultando horarios…</small>';
+
+        try {
+            const response = await fetch(`${form.dataset.availabilityUrl}?${params}`, {
+                headers: { Accept: 'application/json' },
+            });
+            const data = await response.json();
+            if (current !== requestId) return;
+            if (!response.ok) throw new Error(data.message || 'No se pudo consultar disponibilidad.');
+
+            availability.replaceChildren();
+            if (data.modo === 'horario') {
+                const heading = document.createElement('strong');
+                heading.textContent = data.tiene_horario
+                    ? 'Horario de atención del profesional:'
+                    : 'El profesional no tiene horario configurado para esta fecha.';
+                availability.append(heading);
+
+                if (data.ventanas.length) {
+                    const windows = document.createElement('p');
+                    windows.textContent = data.ventanas.map(window => `${window.inicio}–${window.fin}`).join(' · ');
+                    availability.append(windows);
+                }
+
+                if (data.ocupadas.length) {
+                    const occupied = document.createElement('small');
+                    occupied.className = 'grey-text';
+                    occupied.textContent = `Citas ocupadas: ${data.ocupadas.map(item => `${item.inicio}–${item.fin}`).join(' · ')}`;
+                    availability.append(occupied);
+                } else if (data.tiene_horario) {
+                    const free = document.createElement('small');
+                    free.className = 'grey-text';
+                    free.textContent = 'No hay citas registradas para este profesional en esa fecha.';
+                    availability.append(free);
+                }
+
+                const hint = document.createElement('small');
+                hint.className = 'grey-text';
+                hint.textContent = 'Selecciona un servicio para calcular y mostrar los turnos libres según su duración.';
+                availability.append(hint);
+                return;
+            }
+
+            const label = document.createElement('small');
+            label.className = 'grey-text';
+            label.textContent = data.horarios.length
+                ? 'Horarios disponibles:'
+                : 'No hay horarios disponibles para esta selección.';
+            availability.append(label);
+
+            data.horarios.forEach(slot => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn-flat';
+                button.textContent = slot.hora;
+                const slotValue = slot.inicio.slice(0, 16);
+                const selectSlot = () => {
+                    start.value = slotValue;
+                    availability.querySelectorAll('button[data-slot-value]').forEach(item => {
+                        item.classList.toggle('teal', item.dataset.slotValue === slotValue);
+                        item.classList.toggle('white-text', item.dataset.slotValue === slotValue);
+                        item.setAttribute('aria-pressed', item.dataset.slotValue === slotValue ? 'true' : 'false');
+                    });
+                };
+                button.dataset.slotValue = slotValue;
+                button.addEventListener('click', selectSlot);
+                availability.append(button);
+            });
+
+            // datetime-local no incluye zona horaria. Mantén la hora del formulario
+            // alineada con un horario que el servidor acaba de confirmar disponible.
+            const availableStarts = new Set(data.horarios.map(slot => slot.inicio.slice(0, 16)));
+            if (data.horarios.length && !availableStarts.has(start.value)) {
+                start.value = data.horarios[0].inicio.slice(0, 16);
+            } else if (!data.horarios.length) {
+                start.value = '';
+            }
+            const selected = availability.querySelector(`button[data-slot-value="${CSS.escape(start.value)}"]`);
+            if (selected) {
+                selected.classList.add('teal', 'white-text');
+                selected.setAttribute('aria-pressed', 'true');
+            }
+        } catch (error) {
+            if (current === requestId) availability.textContent = error.message;
+        }
+    };
+
+    const normalizeSpecialty = value => String(value || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLocaleLowerCase('es');
+
+    const filterServicesBySpecialty = () => {
+        const specialty = normalizeSpecialty(professional.dataset.especialidad);
+        const matches = specialty
+            ? serviceOptions.filter(option => normalizeSpecialty(option.dataset.especialidad) === specialty)
+            : [];
+        const previousServiceId = service.value;
+        const placeholder = new Option(
+            !specialty ? 'Selecciona primero un profesional' : (matches.length ? 'Selecciona un servicio' : 'No hay servicios para esta especialidad'),
+            '', true, true
+        );
+        placeholder.disabled = true;
+
+        M.FormSelect.getInstance(service)?.destroy();
+        service.replaceChildren(placeholder, ...matches.map(option => option.cloneNode(true)));
+        service.disabled = matches.length === 0;
+
+        const previousStillMatches = matches.some(option => option.value === previousServiceId);
+        if (previousStillMatches) {
+            service.value = previousServiceId;
+        } else if (matches.length === 1) {
+            service.value = matches[0].value;
+        } else {
+            service.value = '';
+        }
+
+        M.FormSelect.init(service);
+        service.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    professional.addEventListener('change', () => {
+        filterServicesBySpecialty();
+        loadSlots();
+    });
+    [service, patient, date].forEach(element => element.addEventListener('change', loadSlots));
+    filterServicesBySpecialty();
+}
+
+function inicializarAccionesCitas(contenedor = document) {
+    const filtro = contenedor.querySelector('#citas-filter-form');
+    if (filtro && filtro.dataset.ajaxInitialized !== 'true') {
+        filtro.dataset.ajaxInitialized = 'true';
+        filtro.addEventListener('submit', event => {
+            event.preventDefault();
+            const params = new URLSearchParams(new FormData(filtro));
+            const perPage = contenedor.querySelector('#citas-per-page')?.value;
+            if (perPage) params.set('perPage', perPage);
+            const url = `${filtro.action}?${params.toString()}`;
+            cargarContenidoDinamicamente(url).catch(error => {
+                console.error('No se pudo consultar la agenda:', error);
+                mostrarMensajeError('No se pudo actualizar la agenda.');
+            });
+        });
+        contenedor.querySelector('#citas-per-page')?.addEventListener('change', () => filtro.requestSubmit());
+        contenedor.querySelectorAll('.citas-pagination a').forEach(link => {
+            link.addEventListener('click', event => {
+                event.preventDefault();
+                event.stopPropagation();
+                cargarContenidoDinamicamente(link.href);
+            });
+        });
+    }
+
+    const reserva = contenedor.querySelector('#cita-reserva-form');
+    if (reserva && reserva.dataset.ajaxInitialized !== 'true') {
+        reserva.dataset.ajaxInitialized = 'true';
+        reserva.addEventListener('submit', event => {
+            event.preventDefault();
+            enviarFormularioCitasAjax(reserva, 'POST', reserva.closest('.modal'));
+        });
+    }
+
+    inicializarActualizacionCitaModal(contenedor);
+    inicializarCrudHorariosClinicos(contenedor);
+    inicializarCrudCatalogoClinico(contenedor);
+    inicializarCrudAvisosClinicos(contenedor);
+}
+
+function inicializarActualizacionCitaModal(contenedor = document) {
+    const modal = contenedor.querySelector('#clinica-actualizar-cita-modal') || document.getElementById('clinica-actualizar-cita-modal');
+    const form = modal?.querySelector('#clinica-cita-update-form');
+    if (!modal || !form || !window.M?.Modal) return;
+
+    const modalInstance = M.Modal.getInstance(modal) || M.Modal.init(modal, { dismissible: true, preventScrolling: true });
+    const estadoSelect = form.querySelector('#clinica-update-cita-estado');
+    const fechaWrap = form.querySelector('#clinica-update-cita-fecha-wrap');
+    const fechaInput = form.querySelector('#clinica-update-cita-fecha');
+    const notasInput = form.querySelector('#clinica-update-cita-notas');
+    const opcionesPorEstado = {
+        RESERVADA: [['CONFIRMADA', 'Confirmar cita'], ['ATENDIDA', 'Marcar como atendida'], ['CANCELADA', 'Cancelar cita'], ['NO_ASISTIO', 'Marcar que no asistió'], ['POSTERGADA', 'Postergar cita']],
+        CONFIRMADA: [['ATENDIDA', 'Marcar como atendida'], ['CANCELADA', 'Cancelar cita'], ['NO_ASISTIO', 'Marcar que no asistió'], ['POSTERGADA', 'Postergar cita']],
+        POSTERGADA: [['CONFIRMADA', 'Confirmar cita'], ['CANCELADA', 'Cancelar cita'], ['POSTERGADA', 'Cambiar fecha']],
+    };
+
+    if (estadoSelect.dataset.initialized !== 'true') {
+        estadoSelect.dataset.initialized = 'true';
+        estadoSelect.addEventListener('change', () => {
+            const postergar = estadoSelect.value === 'POSTERGADA';
+            fechaWrap.style.display = postergar ? '' : 'none';
+            fechaInput.required = postergar;
+            if (!postergar) fechaInput.value = '';
+        });
+    }
+
+    contenedor.querySelectorAll('.cita-open-update').forEach(button => {
+        if (button.dataset.modalInitialized === 'true') return;
+        button.dataset.modalInitialized = 'true';
+        button.addEventListener('click', () => {
+            const options = opcionesPorEstado[button.dataset.estado] || [];
+            form.action = button.dataset.action;
+            form.reset();
+            estadoSelect.replaceChildren(new Option('Selecciona una acción', ''));
+            options.forEach(([value, label]) => estadoSelect.add(new Option(label, value)));
+            estadoSelect.value = '';
+            estadoSelect.dispatchEvent(new Event('change'));
+            document.getElementById('clinica-update-cita-paciente').textContent = button.dataset.paciente || 'Paciente';
+            document.getElementById('clinica-update-cita-detalle').textContent = [button.dataset.servicio, button.dataset.profesional, button.dataset.fecha].filter(Boolean).join(' · ');
+            notasInput.value = '';
+            M.textareaAutoResize(notasInput);
+            modalInstance.open();
+        });
+    });
+
+    if (form.dataset.ajaxInitialized !== 'true') {
+        form.dataset.ajaxInitialized = 'true';
+        form.addEventListener('submit', event => {
+            event.preventDefault();
+            enviarFormularioCitasAjax(form, 'POST', modal);
+        });
+    }
+
+    if (window.M?.Tooltip) {
+        contenedor.querySelectorAll('.cita-open-update.tooltipped').forEach(button => {
+            if (!M.Tooltip.getInstance(button)) M.Tooltip.init(button, { enterDelay: 150 });
+        });
+    }
+}
+
+function inicializarCrudAvisosClinicos(contenedor = document) {
+    const tooltips = contenedor.querySelectorAll('.avisos-operaciones .tooltipped, .avisos-export-button.tooltipped');
+    if (tooltips.length && window.M?.Tooltip) {
+        tooltips.forEach(element => {
+            if (!M.Tooltip.getInstance(element)) M.Tooltip.init(element, { enterDelay: 150, exitDelay: 0 });
+        });
+    }
+
+    const form = contenedor.querySelector('#avisos-filter-form');
+    contenedor.querySelectorAll('.avisos-export-button').forEach(button => {
+        if (button.dataset.exportInitialized === 'true') return;
+        button.dataset.exportInitialized = 'true';
+        button.addEventListener('click', event => {
+            event.preventDefault();
+            const params = form ? new URLSearchParams(new FormData(form)) : new URLSearchParams();
+            params.delete('perPage');
+            const query = params.toString();
+            window.open(`${button.dataset.exportUrl}${query ? `?${query}` : ''}`, '_blank');
+        });
+    });
+    if (form && form.dataset.ajaxInitialized !== 'true') {
+        form.dataset.ajaxInitialized = 'true';
+        const loadFiltered = () => {
+            const params = new URLSearchParams(new FormData(form));
+            cargarContenidoDinamicamente(`${form.action}?${params.toString()}`);
+        };
+        form.addEventListener('submit', event => { event.preventDefault(); loadFiltered(); });
+        form.querySelectorAll('#avisos-per-page, #avisos-filter-tipo, #avisos-filter-estado')
+            .forEach(select => select.addEventListener('change', loadFiltered));
+        contenedor.querySelectorAll('.avisos-pagination a').forEach(link => {
+            link.addEventListener('click', event => {
+                event.preventDefault();
+                event.stopPropagation();
+                cargarContenidoDinamicamente(link.href);
+            });
+        });
+    }
+
+    contenedor.querySelectorAll('.aviso-ver-detalle').forEach(button => {
+        if (button.dataset.detailInitialized === 'true') return;
+        button.dataset.detailInitialized = 'true';
+        button.addEventListener('click', () => {
+            const detail = button.dataset.avisoDetalle || 'No hay más información disponible.';
+            if (window.Swal) {
+                Swal.fire({ title: 'Detalle del aviso', text: detail, icon: 'info', confirmButtonText: 'Cerrar' });
+            } else {
+                window.alert(detail);
+            }
+        });
+    });
+
+    contenedor.querySelectorAll('.aviso-action-form').forEach(actionForm => {
+        if (actionForm.dataset.ajaxInitialized === 'true') return;
+        actionForm.dataset.ajaxInitialized = 'true';
+        actionForm.addEventListener('submit', async event => {
+            event.preventDefault();
+            const submitter = event.submitter;
+            const confirmation = submitter?.dataset.confirm;
+            if (confirmation && !window.confirm(confirmation)) return;
+            const payload = new FormData(actionForm);
+            if (submitter?.name) payload.set(submitter.name, submitter.value);
+            try {
+                const response = await fetch(actionForm.action, {
+                    method: 'POST',
+                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    body: payload,
+                    credentials: 'same-origin',
+                });
+                const data = await response.json();
+                if (!response.ok || !data.success) throw new Error(data.message || 'No se pudo actualizar el aviso.');
+                const filterForm = contenedor.querySelector('#avisos-filter-form');
+                const params = filterForm ? new URLSearchParams(new FormData(filterForm)) : new URLSearchParams();
+                const target = filterForm ? `${filterForm.action}?${params.toString()}` : window.location.href;
+                await cargarContenidoDinamicamente(target);
+                if (data.estado === 'ENVIADO' && typeof mostrarMensajeExito === 'function') {
+                    mostrarMensajeExito(data.message);
+                } else if (typeof mostrarMensajeError === 'function') {
+                    mostrarMensajeError(data.message);
+                }
+            } catch (error) {
+                if (typeof mostrarMensajeError === 'function') mostrarMensajeError(error.message || 'No se pudo actualizar el aviso.');
+            }
+        });
+    });
+}
+
+function inicializarCrudCatalogoClinico(contenedor = document) {
+    const form = contenedor.querySelector('#clinica-crud-filter-form');
+    if (!form || form.dataset.ajaxInitialized === 'true') return;
+    form.dataset.ajaxInitialized = 'true';
+    const loadFiltered = () => {
+        const params = new URLSearchParams(new FormData(form));
+        cargarContenidoDinamicamente(`${form.action}?${params.toString()}`);
+    };
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        loadFiltered();
+    });
+    form.querySelectorAll('#clinica-per-page, #clinica-filter-activo, #clinica-filter-notificaciones')
+        .forEach(select => select.addEventListener('change', loadFiltered));
+    contenedor.querySelectorAll('.clinica-crud-pagination a').forEach(link => {
+        link.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            cargarContenidoDinamicamente(link.href);
+        });
+    });
+}
+
+function inicializarCrudHorariosClinicos(contenedor = document) {
+    const form = contenedor.querySelector('#horario-profesional-form');
+    const modal = contenedor.querySelector('#horario-profesional-modal');
+    const filterForm = contenedor.querySelector('#horario-filter-form');
+    const calendarView = contenedor.querySelector('#horarios-calendar-view');
+    const tableView = contenedor.querySelector('#tb-container');
+    contenedor.querySelectorAll('[data-horarios-view]').forEach(button => {
+        if (button.dataset.viewInitialized === 'true') return;
+        button.dataset.viewInitialized = 'true';
+        button.addEventListener('click', () => {
+            const showCalendar = button.dataset.horariosView === 'calendar';
+            if (calendarView) calendarView.hidden = !showCalendar;
+            if (tableView) tableView.hidden = showCalendar;
+            contenedor.querySelectorAll('[data-horarios-view]').forEach(toggle => {
+                const active = toggle.dataset.horariosView === (showCalendar ? 'calendar' : 'table');
+                toggle.classList.toggle('is-active', active);
+                toggle.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+        });
+    });
+    if (filterForm && filterForm.dataset.ajaxInitialized !== 'true') {
+        filterForm.dataset.ajaxInitialized = 'true';
+        const loadFiltered = () => {
+            const params = new URLSearchParams(new FormData(filterForm));
+            cargarContenidoDinamicamente(`${filterForm.action}?${params.toString()}`);
+        };
+        filterForm.addEventListener('submit', event => { event.preventDefault(); loadFiltered(); });
+        filterForm.querySelectorAll('#horario-per-page, #horario-filter-profesional, #horario-filter-dia, #horario-filter-activo')
+            .forEach(select => select.addEventListener('change', loadFiltered));
+        contenedor.querySelectorAll('.horarios-pagination a').forEach(link => {
+            link.addEventListener('click', event => {
+                event.preventDefault();
+                event.stopPropagation();
+                cargarContenidoDinamicamente(link.href);
+            });
+        });
+    }
+    if (!form || !modal || form.dataset.ajaxInitialized === 'true') return;
+
+    form.dataset.ajaxInitialized = 'true';
+    const instance = M.Modal.getInstance(modal) || M.Modal.init(modal, { dismissible: true });
+    const method = form.querySelector('#horario-http-method');
+    const title = form.querySelector('#horario-modal-title');
+    const input = form.querySelector('#horario_profesional_autocomplete');
+    const hidden = form.querySelector('#horario_profesional_id');
+    const select = form.querySelector('#horario_dia_semana');
+    const activeSelect = form.querySelector('#horario_activo');
+    const errorBox = form.querySelector('#horario-form-error');
+
+    const clearErrors = () => {
+        errorBox.textContent = '';
+        errorBox.style.display = 'none';
+    };
+    const resetForm = () => {
+        form.reset();
+        form.action = form.dataset.storeUrl;
+        method.value = 'POST';
+        title.innerHTML = '<i class="fa-regular fa-clock"></i> Nuevo horario';
+        input.disabled = false;
+        input.value = '';
+        hidden.value = '';
+        const wrapper = input.closest('.clinica-selection-field');
+        const add = wrapper?.querySelector('.btn-agregar-clinico');
+        const clear = wrapper?.querySelector('.clinica-autocomplete-clear');
+        if (add) add.style.display = 'inline-flex';
+        if (clear) clear.style.display = 'none';
+        clearErrors();
+        M.FormSelect.getInstance(select)?.destroy();
+        M.FormSelect.init(select);
+        M.FormSelect.getInstance(activeSelect)?.destroy();
+        M.FormSelect.init(activeSelect);
+    };
+
+    contenedor.querySelectorAll('[data-open-horario-modal]').forEach(button => {
+        button.addEventListener('click', () => { resetForm(); instance.open(); });
+    });
+    contenedor.querySelectorAll('.horario-edit').forEach(button => {
+        button.addEventListener('click', () => {
+            resetForm();
+            form.action = form.dataset.updateUrl.replace('__ID__', button.dataset.id);
+            method.value = 'PUT';
+            title.innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Editar horario';
+            input.value = button.dataset.profesionalLabel || '';
+            input.disabled = true;
+            hidden.value = button.dataset.profesionalId || '';
+            const wrapper = input.closest('.clinica-selection-field');
+            const add = wrapper?.querySelector('.btn-agregar-clinico');
+            const clear = wrapper?.querySelector('.clinica-autocomplete-clear');
+            if (add) add.style.display = 'none';
+            if (clear) clear.style.display = 'inline-flex';
+            select.value = button.dataset.dia || '1';
+            form.querySelector('#horario_hora_inicio').value = button.dataset.inicio || '';
+            form.querySelector('#horario_hora_fin').value = button.dataset.fin || '';
+            activeSelect.value = button.dataset.activo || '1';
+            M.FormSelect.getInstance(select)?.destroy();
+            M.FormSelect.init(select);
+            M.FormSelect.getInstance(activeSelect)?.destroy();
+            M.FormSelect.init(activeSelect);
+            instance.open();
+        });
+    });
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        clearErrors();
+        mostrarPantallaDeCarga();
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST', body: new FormData(form),
+                headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '', 'Accept': 'application/json' },
+            });
+            const payload = await response.json();
+            if (!response.ok) {
+                const firstError = payload.errors ? Object.values(payload.errors).flat()[0] : null;
+                throw new Error(firstError || payload.message || 'No se pudo guardar el horario.');
+            }
+            instance.close();
+            mostrarMensajeExito(payload.message || 'Horario guardado.');
+            await cargarContenidoDinamicamente(payload.redirect_url || window.location.pathname);
+        } catch (error) {
+            errorBox.textContent = error.message;
+            errorBox.style.display = 'block';
+        } finally {
+            ocultarPantallaDeCarga();
+        }
+    });
+
+    contenedor.querySelectorAll('.horario-delete-form').forEach(deleteForm => {
+        deleteForm.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (!window.confirm('¿Eliminar este horario de atención?')) return;
+            mostrarPantallaDeCarga();
+            try {
+                const response = await fetch(deleteForm.action, {
+                    method: 'POST', body: new FormData(deleteForm),
+                    headers: { 'X-CSRF-TOKEN': deleteForm.querySelector('[name="_token"]')?.value || '', 'Accept': 'application/json' },
+                });
+                const payload = await response.json();
+                if (!response.ok) throw new Error(payload.message || 'No se pudo eliminar el horario.');
+                mostrarMensajeExito(payload.message || 'Horario eliminado.');
+                await cargarContenidoDinamicamente(payload.redirect_url || window.location.pathname);
+            } catch (error) {
+                mostrarMensajeError(error.message);
+            } finally {
+                ocultarPantallaDeCarga();
+            }
+        });
+    });
+}
+
+async function enviarFormularioCitasAjax(form, method, modalToClose = null) {
+    mostrarPantallaDeCarga();
+    try {
+        const response = await fetch(form.action, {
+            method,
+            body: new FormData(form),
+            headers: {
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                'Accept': 'application/json',
+            },
+        });
+        const payload = await response.json();
+        if (!response.ok) {
+            const firstError = payload.errors ? Object.values(payload.errors).flat()[0] : null;
+            throw new Error(firstError || payload.message || 'No se pudo guardar la cita.');
+        }
+
+        mostrarMensajeExito(payload.message || 'Cambios guardados.');
+        if (modalToClose) M.Modal.getInstance(modalToClose)?.close();
+        const destination = form.dataset.redirectUrl || payload.redirect_url || `${window.location.pathname}${window.location.search}`;
+        await cargarContenidoDinamicamente(destination);
+    } catch (error) {
+        console.error('Error al guardar la cita:', error);
+        mostrarMensajeError(error.message || 'No se pudo guardar la cita.');
+    } finally {
+        ocultarPantallaDeCarga();
+    }
 }
 
 function initializeAutocomplete() {
@@ -8471,14 +9296,22 @@ function inicializarModal() {
 
     $(document).on('click', '.btn-crear', function (event) {
         event.preventDefault();
+        const clinicaQuickAddTarget = this.classList.contains('btn-agregar-clinico')
+            ? this.dataset.targetInput
+            : null;
         mostrarPantallaDeCarga();
 
         const url = $(this).attr('href');
 
         fetch(url)
-            .then(response => response.text())
+            .then(response => {
+                if (!response.ok) throw new Error(`No se pudo cargar el formulario (HTTP ${response.status}).`);
+                return response.text();
+            })
             .then(html => {
                 document.getElementById('modal-body-content').innerHTML = html;
+                M.updateTextFields();
+                inicializarEtiquetasFlotantes(document.getElementById('modal-body-content'));
 
                 const modalInstance = M.Modal.getInstance(document.getElementById('modal'));
                 modalInstance.open();
@@ -8488,6 +9321,7 @@ function inicializarModal() {
                 ocultarPantallaDeCarga();
                 reinicializarDataTables();
                 initializeAutocomplete();
+                inicializarAutocompletesClinicos(document);
                 // Inicializar selects
                 M.FormSelect.init(document.querySelectorAll('select'));
 
@@ -8524,6 +9358,9 @@ function inicializarModal() {
                 }
 
                 const form = document.getElementById('form');
+                if (form && clinicaQuickAddTarget) {
+                    form.dataset.clinicaTargetInput = clinicaQuickAddTarget;
+                }
                 form?.addEventListener('submit', enviarFormularioAjax);
 
                 inicializarFormularioTransferenciaProductos();
@@ -8535,6 +9372,9 @@ function inicializarModal() {
             })
             .catch(error => {
                 console.error('Error al cargar el formulario:', error);
+                document.getElementById('modal-body-content').innerHTML = '';
+                ocultarPantallaDeCarga();
+                mostrarMensajeError(error.message || 'No se pudo cargar el formulario. Inténtalo nuevamente.');
             });
     });
 
@@ -8580,6 +9420,8 @@ function inicializarModal() {
                     .then(response => response.text())
                     .then(html => {
                         document.getElementById('modal-body-content').innerHTML = html;
+                        M.updateTextFields();
+                        inicializarEtiquetasFlotantes(document.getElementById('modal-body-content'));
                         const modalInstance = M.Modal.getInstance(document.getElementById('modal'));
                         modalInstance.open();
 
@@ -8621,6 +9463,8 @@ function inicializarModal() {
             .then(html => {
                 // Cargar contenido en el modal principal
                 document.getElementById('modal-body-content').innerHTML = html;
+                M.updateTextFields();
+                inicializarEtiquetasFlotantes(document.getElementById('modal-body-content'));
 
                 // Abrir el modal principal
                 var modalInstance = M.Modal.getInstance(document.getElementById('modal'));
@@ -8687,6 +9531,8 @@ function inicializarModal() {
                     .then(response => response.text())
                     .then(html => {
                         document.getElementById('modal-body-content').innerHTML = html;
+                        M.updateTextFields();
+                        inicializarEtiquetasFlotantes(document.getElementById('modal-body-content'));
 
                         var modalInstance = M.Modal.getInstance(document.getElementById('modal'));
                         modalInstance.open();
@@ -12347,6 +13193,8 @@ async function abrirModalHabitaciones() {
 
 
         modalContent.innerHTML = html;
+        M.updateTextFields();
+        inicializarEtiquetasFlotantes(modalContent);
         M.Modal.getInstance(document.getElementById("modalHabitaciones")).open();
         setTimeout(ocultarPantallaDeCarga, 500);
 
@@ -12444,6 +13292,8 @@ async function cambiarHabitacion(habitacionId) {
         });
 
         modalContent.innerHTML = html;
+        M.updateTextFields();
+        inicializarEtiquetasFlotantes(modalContent);
         inputDetalles.value = JSON.stringify(habitacionesOriginales);
         habitacionesOriginales.forEach(h => habitacionesSeleccionadas.set(parseInt(h.id), h));
 
@@ -12728,6 +13578,8 @@ function recargarContenidoModal(url, mensaje) {
         })
         .then(html => {
             document.getElementById('modal-body-content').innerHTML = html;
+            M.updateTextFields();
+            inicializarEtiquetasFlotantes(document.getElementById('modal-body-content'));
 
             const modalEl = document.getElementById('modal');
             let modalInstance = M.Modal.getInstance(modalEl);
@@ -14525,11 +15377,33 @@ function obtenerDatosAmbiente() {
         });
 }
 
+function cargarTinyMCEUnaVez() {
+    if (window.tinymce) return Promise.resolve();
+    if (window.__tinyMceLoading) return window.__tinyMceLoading;
+
+    window.__tinyMceLoading = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.tiny.cloud/1/5d6dc726ekftnqpthhtl224c9jp0qc72bk9jmn84ca8yikfj/tinymce/6/tinymce.min.js';
+        script.referrerPolicy = 'origin';
+        script.onload = resolve;
+        script.onerror = () => reject(new Error('No se pudo cargar TinyMCE.'));
+        document.head.appendChild(script);
+    });
+
+    return window.__tinyMceLoading;
+}
+
 function reinicializarTiny() {
     const textarea = document.getElementById('contenido_html');
     const fileInput = document.getElementById('file-upload');
 
     if (!textarea) return;
+    if (!window.tinymce) {
+        cargarTinyMCEUnaVez().then(reinicializarTiny).catch(error => {
+            console.error('No se pudo inicializar TinyMCE:', error);
+        });
+        return;
+    }
 
     if (tinymce.get('contenido_html')) {
         tinymce.get('contenido_html').remove();
@@ -14894,6 +15768,8 @@ function abrirModalAlojamientosHabitacion(habitacionId, habitacionNumero = '') {
         })
         .then(html => {
             document.getElementById('modal-body-content').innerHTML = html;
+            M.updateTextFields();
+            inicializarEtiquetasFlotantes(document.getElementById('modal-body-content'));
 
             modalElement.style.width = '95%';
             modalElement.style.maxHeight = '88%';

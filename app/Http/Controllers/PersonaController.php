@@ -482,6 +482,18 @@ public function index(Request $request)
                     'personamaestro' => $personamaestro
                 ]);
             } elseif ($accion == 'CLINICA') {
+                if ($request->boolean('seleccionar_en_cita')) {
+                    $paciente = PacienteClinico::where('persona_id', $persona->id)->firstOrFail();
+                    return response()->json([
+                        'success' => true,
+                        'message' => 'Paciente registrado correctamente.',
+                        'selection_type' => 'pacientes',
+                        'selection_item' => [
+                            'id' => $paciente->id,
+                            'label' => trim(($paciente->numero_documento ? $paciente->numero_documento.' - ' : '').$paciente->apellidos.' '.$paciente->nombres),
+                        ],
+                    ]);
+                }
                 return response()->json([
                     'success' => true,
                     'message' => 'Paciente registrado correctamente.',

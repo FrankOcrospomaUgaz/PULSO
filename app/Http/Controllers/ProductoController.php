@@ -8,7 +8,6 @@ use App\Models\Perfile;
 use App\Models\Operacione;
 use App\Http\Requests\ProductoRequest;
 use App\Models\Categorium;
-use App\Models\Distribuidor;
 use App\Models\Igv;
 use App\Models\Listaunidad;
 use App\Models\Marca;
@@ -92,8 +91,6 @@ class ProductoController extends Controller
 
         $marcas = Marca::all();
         $unidades_base = Unidad::all();
-        $unidades = Unidad::where('tipo', 'Masa')->get();
-        $distribuidores = Distribuidor::all();
         $ubicaciones = Ubicacion::all();
         $subalmacenes = Subalmacen::all();
         $igvs = Igv::all();
@@ -137,9 +134,7 @@ class ProductoController extends Controller
             'producto',
             'categorias',
             'marcas',
-            'unidades',
             'unidades_base',
-            'distribuidores',
             'ubicaciones',
             'subalmacenes',
             'igvs',
@@ -167,7 +162,6 @@ class ProductoController extends Controller
                 'categoria_id' => 'required|exists:categoria,id',
                 'codigo' => 'required|string|max:50',
                 'descripcion' => 'required|string|max:255',
-                'clasificacion' => 'required|string',
                 'unidadbase_id' => 'required|exists:unidad,id',
                 'empresa_id' => 'required|exists:empresas,id'
             ]);
@@ -184,24 +178,24 @@ class ProductoController extends Controller
             $producto->codigo = $request->input('codigo');
             $producto->descripcion = $request->input('descripcion');
             $producto->abreviatura = $request->input('abreviatura') ?? '';
-            $producto->tipo = $request->input('tipo', 'PRODUCTO');
+            $producto->tipo = 'Producto final';
             $producto->categoria_id = $request->input('categoria_id');
             $producto->marca_id = $request->input('marca_id');
             $producto->unidadbase_id = $request->input('unidadbase_id');
             $producto->medidapeso_id = $request->input('medidapeso_id');
             $producto->kardex = $request->has('kardex') ? 'S' : 'N';
-            $producto->compuesto = $request->input('compuesto') ? 'S' : 'N';
-            $producto->autoproduccion = $request->input('autoproduccion') ? 'S' : 'N';
+            $producto->compuesto = 'N';
+            $producto->autoproduccion = 'N';
             $producto->peso = $request->has('peso') ? (float) $request->input('peso') : 0.0;
             $producto->comentario = $request->input('comentario', '') !== null ? $request->input('comentario') : '';
             $producto->nro_parte = $request->input('nro_parte', '') !== null ? $request->input('nro_parte') : '';
             $producto->caracteristicas = $request->input('caracteristicas', '') !== null ? $request->input('caracteristicas') : '';
             $producto->imagen = $request->input('imagen', '');
-            $producto->complemento = $request->input('complemento') === 'No permite complementos' ? 'No permite' : $request->input('complemento', 'NO');
-            $producto->modocomplemento = $request->input('modocomplemento', '');
+            $producto->complemento = 'NO';
+            $producto->modocomplemento = '';
             $producto->empresa_id = $request->input('empresa_id');
-            $producto->clasificacion = $request->input('clasificacion', 'BIEN');
-            $producto->distribuidor_id = $request->input('distribuidor_id');
+            $producto->clasificacion = 'Bien';
+            $producto->distribuidor_id = null;
             $producto->imagen2 = $request->input('imagen2', '');
             $producto->imagen3 = $request->input('imagen3', '');
 
@@ -241,7 +235,7 @@ class ProductoController extends Controller
                 ->where('sucursal_id', $request->input('sucursal_id'))
                 ->firstOrFail();
 
-            $relProductoSucursal->igv_id = $igvObjeto->id;;
+            $relProductoSucursal->igv_id = $igvObjeto?->id;
             $relProductoSucursal->situacion = 'A';
 
             $relProductoSucursal->venta_unitaria = $request->input('venta_unitaria', 'N');
@@ -252,7 +246,7 @@ class ProductoController extends Controller
             $listaUnidad = new Listaunidad();
             $listaUnidad->formula = $request->input('formula', 1);
             $listaUnidad->producto_id = $producto->id;
-            $listaUnidad->unidad_id = $request->input('unidad_id');
+            $listaUnidad->unidad_id = $request->input('unidad_id') ?: $request->input('unidadbase_id');
             $listaUnidad->unidadbase_id = $request->input('unidadbase_id');
             $listaUnidad->empresa_id = $request->input('empresa_id');
             $listaUnidad->save();
@@ -307,8 +301,6 @@ class ProductoController extends Controller
         // Obtener listas de opciones para campos foráneos
         $marcas = Marca::all();
         $unidades_base = Unidad::all();
-        $unidades = Unidad::where('tipo', 'Masa')->get();
-        $distribuidores = Distribuidor::all();
         $ubicaciones = Ubicacion::all();
         $subalmacenes = Subalmacen::all();
         $igvs = Igv::all();
@@ -334,9 +326,7 @@ class ProductoController extends Controller
             'producto',
             'categorias',
             'marcas',
-            'unidades',
             'unidades_base',
-            'distribuidores',
             'ubicaciones',
             'subalmacenes',
             'igvs',
@@ -359,7 +349,6 @@ class ProductoController extends Controller
                 'categoria_id' => 'required|exists:categoria,id',
                 'codigo' => 'required|string|max:50',
                 'descripcion' => 'required|string|max:255',
-                'clasificacion' => 'required|string',
                 'unidadbase_id' => 'required|exists:unidad,id',
                 'empresa_id' => 'required|exists:empresas,id'
             ]);
@@ -378,26 +367,12 @@ class ProductoController extends Controller
             $producto->codigo = $request->input('codigo');
             $producto->descripcion = $request->input('descripcion');
             $producto->abreviatura = $request->input('abreviatura') ?? '';
-            $producto->tipo = $request->input('tipo', 'PRODUCTO');
+            $producto->tipo = 'Producto final';
             $producto->categoria_id = $request->input('categoria_id');
             $producto->marca_id = $request->input('marca_id');
             $producto->unidadbase_id = $request->input('unidadbase_id');
-            $producto->medidapeso_id = $request->input('unidad_id');
             $producto->kardex = $request->has('kardex') ? 'S' : 'N';
-            $producto->compuesto = $request->input('compuesto') ? 'S' : 'N';
-            $producto->autoproduccion = $request->input('autoproduccion') ? 'S' : 'N';
-            $producto->peso = $request->has('peso') ? (float) $request->input('peso') : 0.0;
-            $producto->comentario = $request->input('comentario', '') !== null ? $request->input('comentario') : '';
-            $producto->nro_parte = $request->input('nro_parte', '') !== null ? $request->input('nro_parte') : '';
-            $producto->caracteristicas = $request->input('caracteristicas', '') !== null ? $request->input('caracteristicas') : '';
-            $producto->imagen = $request->input('imagen', '');
-            $producto->complemento = $request->input('complemento') === 'No permite complementos' ? 'No permite' : $request->input('complemento', 'NO');
-            $producto->modocomplemento = $request->input('modocomplemento', '');
             $producto->empresa_id = $request->input('empresa_id');
-            $producto->clasificacion = $request->input('clasificacion', 'BIEN');
-            $producto->distribuidor_id = $request->input('distribuidor_id');
-            $producto->imagen2 = $request->input('imagen2', '');
-            $producto->imagen3 = $request->input('imagen3', '');;
 
             $producto->save();
 
@@ -408,12 +383,12 @@ class ProductoController extends Controller
 
             $relProductoSucursal->stockminimo = $request->input('stockminimo', 0);
             $relProductoSucursal->stockmaximo = $request->input('stockmaximo', 0);
-            $relProductoSucursal->stockoptimo = $request->input('stockoptimo', 0);
-            $relProductoSucursal->minimovender = $request->input('minimovender', 0);
-            $relProductoSucursal->minimocomprar = $request->input('minimocomprar', 0);
+            $relProductoSucursal->stockoptimo = $request->input('stockoptimo', $relProductoSucursal->stockoptimo);
+            $relProductoSucursal->minimovender = $request->input('minimovender', $relProductoSucursal->minimovender);
+            $relProductoSucursal->minimocomprar = $request->input('minimocomprar', $relProductoSucursal->minimocomprar);
             $relProductoSucursal->ubicacion_id = $request->input('ubicacion_id');
-            $relProductoSucursal->fila = $request->input('fila', 0) !== null ? $request->input('fila') : 0;
-            $relProductoSucursal->columna = $request->input('columna', 0) !== null ? $request->input('columna') : 0;
+            $relProductoSucursal->fila = $request->input('fila', $relProductoSucursal->fila);
+            $relProductoSucursal->columna = $request->input('columna', $relProductoSucursal->columna);
             $relProductoSucursal->subalmacen_id = $request->input('subalmacen_id');
 
             // Obtener el usuario autenticado y su sucursal
@@ -434,7 +409,7 @@ class ProductoController extends Controller
                 ->where('sucursal_id', $request->input('sucursal_id'))
                 ->firstOrFail();
 
-            $relProductoSucursal->igv_id = $igvObjeto->id;;
+            $relProductoSucursal->igv_id = $igvObjeto?->id;
             $relProductoSucursal->situacion = 'A';
 
             $relProductoSucursal->venta_unitaria = $request->input('venta_unitaria', 'N');
@@ -446,6 +421,7 @@ class ProductoController extends Controller
                 ->firstOrFail();
 
             $listaUnidad->formula = $request->input('formula', 1);
+            $listaUnidad->unidad_id = $request->input('unidad_id') ?: $request->input('unidadbase_id');
             $listaUnidad->unidadbase_id = $request->input('unidadbase_id');
             $listaUnidad->empresa_id = $request->input('empresa_id');
             $listaUnidad->save();

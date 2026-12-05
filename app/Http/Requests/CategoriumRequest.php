@@ -22,13 +22,10 @@ class CategoriumRequest extends FormRequest
     public function rules(): array
     {
         return [
-			'descripcion' => 'required|string',
-			'abreviatura' => 'required|string',
-			// 'nivel' => 'required',
-			// 'orden' => 'required',
-			// 'padre' => 'required|string',
-			// 'imagen' => 'required|string',
-			'empresa_id' => 'required',
+            'descripcion' => 'required|string|max:255',
+            'abreviatura' => 'required|string|max:100',
+            'categoria_id' => 'nullable|integer|exists:categoria,id',
+            'imagen' => 'nullable|image|max:5120',
         ];
     }
 }

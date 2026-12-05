@@ -77,7 +77,7 @@ class ClinicalReminderService
             ]);
             $notice = NotificacionClinica::where('clave', $candidate['key'])->lockForUpdate()->firstOrFail();
 
-            if (!$inserted && $notice->estado === 'PENDIENTE') {
+            if (!$inserted && $notice->estado === 'PENDIENTE' && !$allowExplicitRetry) {
                 // PENDIENTE proviene de la implementación previa y pudo quedar en ese
                 // estado después de llamar al proveedor; no se reenvía a ciegas.
                 $notice->update(['estado' => 'INCIERTO', 'error' => 'Estado previo a la protección contra duplicados. Verifica el envío en WhatsApp antes de continuar.']);

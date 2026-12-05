@@ -239,8 +239,23 @@ class CuentaCobrarpagarController extends Controller
     private function index(Request $request, string $tipo)
     {
         [$cuentas, $resumen, $filtros] = $this->buscarCuentas($request, $tipo, true);
+        $alertasVencimientoHoy = collect();
 
-        return view('cuenta-cobrarpagar.index', compact('cuentas', 'resumen', 'filtros', 'tipo'));
+        if ($tipo === 'PAGAR') {
+            $persona = Persona::with('sucursal')->findOrFail(Auth::user()->persona_id);
+            $sucursalIds = Sucursal::where('empresa_id', $persona->sucursal->empresa_id)->pluck('id');
+            $alertasVencimientoHoy = CuentaCobrarpagar::with(['movcaja.conceptopago', 'movcaja.movimiento'])
+                ->whereIn('sucursal_id', $sucursalIds)
+                ->where('tipo', 'PAGAR')
+                ->whereIn('situacion', ['A', 'E'])
+                ->where('estado', '!=', 'PAGADO')
+                ->whereBetween('fechavencimiento', [today()->startOfDay(), today()->endOfDay()])
+                ->orderBy('fechavencimiento')
+                ->limit(10)
+                ->get();
+        }
+
+        return view('cuenta-cobrarpagar.index', compact('cuentas', 'resumen', 'filtros', 'tipo', 'alertasVencimientoHoy'));
     }
 
     private function buscarCuentas(Request $request, string $tipo, bool $paginate): array

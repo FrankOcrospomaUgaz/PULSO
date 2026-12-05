@@ -16,15 +16,6 @@
 
 <div class="col s12">
     <div class="input-field col s12 m6">
-<select name="tipocarta" id="tipocarta">
-    <option value="RECEPCIÓN" {{ old('tipocarta', $tipocarta_actual ?? '') == 'RECEPCIÓN' ? 'selected' : '' }}>RECEPCIÓN</option>
-    <option value="NINGUNA" {{ old('tipocarta', $tipocarta_actual ?? '') == 'NINGUNA' ? 'selected' : '' }}>NINGUNA</option>
-</select>
-
-<label for="tipocarta">{{ __('Tipo Carta') }}</label>
-
-    </div>
-    <div class="input-field col s12 m6">
         <select name="categoria_id" id="categoria_id">
             <option value="" disabled selected>Seleccione Categoría Padre</option>
             @foreach ($categorias as $cat)

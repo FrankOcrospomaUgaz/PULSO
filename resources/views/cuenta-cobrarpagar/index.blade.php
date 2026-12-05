@@ -130,6 +130,25 @@
                         </div>
                     </div>
 
+                    @if ($tipo === 'PAGAR' && $alertasVencimientoHoy->isNotEmpty())
+                        <div class="card-panel amber lighten-4" role="alert" style="border-left:5px solid #e0a000">
+                            <strong><i class="fa-solid fa-bell"></i> Pagos a proveedores que vencen hoy</strong>
+                            <ul style="margin:8px 0 0 22px">
+                                @foreach ($alertasVencimientoHoy as $alerta)
+                                    @php
+                                        $saldoAlerta = max(0, (float) ($alerta->movcaja?->total ?? 0) - (float) $alerta->totalpagado);
+                                    @endphp
+                                    <li>
+                                        {{ $alerta->movcaja?->movimiento?->persona ?: ($alerta->movcaja?->conceptopago?->descripcion ?: 'Proveedor') }}
+                                        · saldo pendiente S/ {{ number_format($saldoAlerta, 2) }}
+                                        · vence {{ optional($alerta->fechavencimiento)->format('H:i') }}
+                                    </li>
+                                @endforeach
+                            </ul>
+                            <a class="btn-flat" href="{{ route('cuentas.pagar.index', ['fechaProgramada' => today()->toDateString()]) }}">Ver pagos programados de hoy</a>
+                        </div>
+                    @endif
+
                     <button type="button" class="btn yellow darken-1 grey-text text-darken-4 cuentas-pay-button"
                         onclick="abrirPagoCuentaSeleccionada()">
                         {{ $esCobrar ? 'COBRAR' : 'PAGAR' }}

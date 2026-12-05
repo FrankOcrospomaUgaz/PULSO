@@ -66,8 +66,6 @@
     <!-- Requerido para PDF -->
     <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.html5.min.js"></script>
     <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.print.min.js"></script>
-    <script src="https://cdn.tiny.cloud/1/5d6dc726ekftnqpthhtl224c9jp0qc72bk9jmn84ca8yikfj/tinymce/6/tinymce.min.js"
-        referrerpolicy="origin"></script>
     <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 

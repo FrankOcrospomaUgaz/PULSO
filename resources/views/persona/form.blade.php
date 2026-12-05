@@ -245,6 +245,19 @@ Pasaporte
     {{-- Roles de la persona --}}
     @isset($roles)
         @if ($accion === 'CHECKIN' || $accion === 'CRUD' || $accion === 'CLINICA')
+            @if ($accion === 'CLINICA')
+                <input type="hidden" name="rol_id[]" value="{{ $rolPacienteClinico->id }}">
+                <div class="row without-bottom" style="margin-bottom: -10px;">
+                    <div class="col s12 m6 l2">
+                        <p class="without-tb left-align">
+                            <label class="truncate">
+                                <input class="filled-in" type="checkbox" checked disabled>
+                                <span>Paciente</span>
+                            </label>
+                        </p>
+                    </div>
+                </div>
+            @else
             @php
                 $selectedRoles = old('rol_id');
 
@@ -256,32 +269,27 @@ Pasaporte
                     $selectedRoles = [3];
                 }
             @endphp
-
-           
-                <div class="row  without-bottom" style="margin-bottom: -10px;">
+                <div class="row without-bottom" style="margin-bottom: -10px;">
                     @foreach ($roles as $rol)
                         @if (in_array($rol->id, [3, 4, 5, 2]))
                             <div class="col s12 m6 l2">
                                 <p class="without-tb left-align">
                                     <label class="truncate" for="rol_id{{ $rol->id }}">
-                                        <input class="filled-in" 
-                                            id="rol_id{{ $rol->id }}" 
+                                        <input class="filled-in"
+                                            id="rol_id{{ $rol->id }}"
                                             name="rol_id[]"
-                                            type="checkbox" 
+                                            type="checkbox"
                                             value="{{ $rol->id }}"
                                             {{ in_array($rol->id, $selectedRoles) ? 'checked' : '' }}
-                                            @if($rol->id == 2) onchange="toggleUsuario(this)" @endif>
+                                            @if ($rol->id == 2) onchange="toggleUsuario(this)" @endif>
                                         <span>{{ $rol->descripcion }}</span>
                                     </label>
                                 </p>
                             </div>
                         @endif
                     @endforeach
-
-
-                  
                 </div>
-           
+            @endif
         @endif
     @endisset
 

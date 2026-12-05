@@ -1,4 +1,4 @@
-<div class="main-body clinica-persona-form">
+<div class="main-body clinica-crud-page clinica-persona-form">
     <div class="row" style="margin-top:0">
         <div class="col s12">
             <div class="card-content">
@@ -9,6 +9,7 @@
                     @csrf
                     <input type="hidden" id="form-action-url" value="{{ !empty($editing) ? route('persona.update', $persona->id) : route('persona.store') }}">
                     <input type="hidden" name="registro_clinico" value="1">
+                    @if(!empty($seleccionarEnCita))<input type="hidden" name="seleccionar_en_cita" value="1">@endif
                     @if (!empty($editing)) @method('PUT') @endif
                     @include('persona.form')
                 </form>

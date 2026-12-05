@@ -1,9 +1,85 @@
 @extends('layouts.app')
+
 @section('content')
-<div class="container" style="max-width:1100px;padding-top:28px"><span class="grey-text">PULSO+ · REPORTES</span><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap"><h4>Asistencia y agenda clínica</h4><div><a class="btn-flat" href="{{ route('pacientes.index') }}">Pacientes y contactos</a><a class="btn-flat" href="{{ route('citas.index') }}">Agenda diaria</a></div></div>
-<form method="GET" class="card-panel row"><div class="input-field col s5"><input type="date" name="desde" value="{{ $from }}"><label class="active">Desde</label></div><div class="input-field col s5"><input type="date" name="hasta" value="{{ $to }}"><label class="active">Hasta</label></div><div class="col s2"><button class="btn">Filtrar</button></div></form>
-<div class="row"><div class="col s12 m4"><div class="card"><div class="card-content"><span>Total de citas registradas</span><h4>{{ $total }}</h4></div></div></div><div class="col s12 m4"><div class="card"><div class="card-content"><span>Atendidas</span><h4>{{ $atendidas }}</h4><small>{{ number_format($tasaAsistencia,1) }}% de {{ $elegiblesAsistencia }} citas no canceladas</small></div></div></div><div class="col s12 m4"><div class="card"><div class="card-content"><span>Pacientes registrados</span><h4>{{ $pacientes }}</h4></div></div></div></div>
-<div class="row"><div class="col s12 m4"><div class="card"><div class="card-content"><h5>Por estado</h5>@forelse($estados as $estado=>$cantidad)<p>{{ str_replace('_',' ',$estado) }} <b class="right">{{ $cantidad }}</b></p>@empty<p>Sin registros</p>@endforelse</div></div></div><div class="col s12 m4"><div class="card"><div class="card-content"><h5>Por profesional</h5>@forelse($porProfesional as $item)<p>{{ $item->profesional?->nombres }} {{ $item->profesional?->apellidos }} <span class="right">{{ $item->atendidas }} / {{ $item->total }} atendidas</span></p>@empty<p>Sin registros</p>@endforelse</div></div></div><div class="col s12 m4"><div class="card"><div class="card-content"><h5>Por servicio</h5>@forelse($porServicio as $item)<p>{{ $item->servicio?->nombre }} <b class="right">{{ $item->total }}</b></p>@empty<p>Sin registros</p>@endforelse</div></div></div></div>
-<div class="card"><div class="card-content" style="overflow:auto"><h5>Próximas citas · 7 días</h5><table class="striped responsive-table"><thead><tr><th>Fecha y hora</th><th>Paciente</th><th>Contacto</th><th>Servicio</th><th>Profesional</th><th>Estado</th></tr></thead><tbody>@forelse($proximas as $cita)<tr><td>{{ $cita->inicio->format('d/m/Y H:i') }}</td><td>{{ $cita->paciente?->nombres }} {{ $cita->paciente?->apellidos }}</td><td>{{ $cita->paciente?->telefono }}</td><td>{{ $cita->servicio?->nombre }}</td><td>{{ $cita->profesional?->nombres }} {{ $cita->profesional?->apellidos }}</td><td>{{ str_replace('_',' ',$cita->estado) }}</td></tr>@empty<tr><td colspan="6" class="center grey-text">No hay próximas citas registradas.</td></tr>@endforelse</tbody></table></div></div>
+@php
+    $reportesClinicos = [
+        ['key'=>'citas', 'title'=>'Citas por periodo', 'icon'=>'fa-solid fa-calendar-check', 'description'=>'Detalle de citas con fecha, paciente, contacto, servicio, profesional, estado y motivo.'],
+        ['key'=>'asistencia', 'title'=>'Asistencia por estado', 'icon'=>'fa-solid fa-chart-pie', 'description'=>'Distribución de citas reservadas, atendidas, canceladas y no asistidas.'],
+        ['key'=>'profesionales', 'title'=>'Actividad por profesional', 'icon'=>'fa-solid fa-user-doctor', 'description'=>'Citas atendidas, cancelaciones, inasistencias y tasa de asistencia por profesional.'],
+        ['key'=>'servicios', 'title'=>'Demanda por servicio', 'icon'=>'fa-solid fa-stethoscope', 'description'=>'Cantidad de citas y resultados registrados para cada servicio clínico.'],
+        ['key'=>'pacientes', 'title'=>'Frecuencia de atención por paciente', 'icon'=>'fa-solid fa-hospital-user', 'description'=>'Citas por paciente, datos de contacto y fecha de su última atención.'],
+    ];
+@endphp
+<div class="main-body clinica-report-page">
+    <div class="row" style="margin-top:0">
+        <div class="col s12">
+            <div class="card main-content clinica-report-container">
+                <div class="clinica-report-intro">
+                    <div>
+                        <span class="grey-text">PULSO+ · REPORTES</span>
+                        <h4>Reportes de citas y atención clínica</h4>
+                        <p class="grey-text">Elige un reporte, indica el periodo y expórtalo en PDF o Excel.</p>
+                    </div>
+                    <div class="clinica-report-nav">
+                        <a class="btn-flat" href="{{ route('pacientes.index') }}">Pacientes y contactos</a>
+                        <a class="btn-flat" href="{{ route('citas.index') }}">Agenda diaria</a>
+                    </div>
+                </div>
+
+                <div class="row without-bottom flex clinica-report-grid">
+                    @foreach($reportesClinicos as $report)
+                        <div class="col s12 m6">
+                            <div class="card minicard clinica-report-card">
+                                <form method="GET" target="_blank" action="{{ route('report.citas.exportar', ['reporte'=>$report['key'], 'formato'=>'pdf']) }}">
+                                    <div class="card-content">
+                                        <span class="card-title"><i class="{{ $report['icon'] }} left"></i>{{ $report['title'] }}</span>
+                                        <p class="grey-text clinica-report-description">{{ $report['description'] }}</p>
+                                        <div class="row without-tb">
+                                            <div class="input-field col s12 m6">
+                                                <input id="{{ $report['key'] }}-desde" name="desde" type="date" value="{{ $from }}" required>
+                                                <label for="{{ $report['key'] }}-desde" class="active">Desde</label>
+                                            </div>
+                                            <div class="input-field col s12 m6">
+                                                <input id="{{ $report['key'] }}-hasta" name="hasta" type="date" value="{{ $to }}" required>
+                                                <label for="{{ $report['key'] }}-hasta" class="active">Hasta</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="card-action right-align">
+                                        <button class="btn waves-effect waves-light red" type="submit">PDF <i class="fa-solid fa-file-pdf white-text right"></i></button>
+                                        <button class="btn waves-effect waves-light green" type="submit" formaction="{{ route('report.citas.exportar', ['reporte'=>$report['key'], 'formato'=>'excel']) }}">EXCEL <i class="fa-solid fa-file white-text right"></i></button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
+<style>
+    .clinica-report-page { padding-top:20px; padding-bottom:36px; }
+    .clinica-report-container { padding:24px 26px; border-radius:16px; }
+    .clinica-report-intro { display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; padding:0 18px 20px; }
+    .clinica-report-intro h4 { margin:10px 0; color:#18233f; font-weight:600; }
+    .clinica-report-intro p { margin:0; }
+    .clinica-report-nav { display:flex; flex-wrap:wrap; gap:8px; }
+    .clinica-report-grid { display:flex; flex-wrap:wrap; }
+    .clinica-report-grid > .col { display:flex; }
+    .clinica-report-card { width:100%; display:flex; flex-direction:column; border-radius:12px; overflow:hidden; }
+    .clinica-report-card form { display:flex; flex-direction:column; flex:1; }
+    .clinica-report-card .card-content { flex:1; padding:24px 26px 10px; }
+    .clinica-report-card .card-title { color:#414141; font-weight:700; }
+    .clinica-report-card .card-title i { line-height:inherit; }
+    .clinica-report-description { min-height:48px; margin:12px 0 18px; }
+    .clinica-report-card .card-action { border-top:1px solid #e1e1e1; padding:16px 22px; }
+    .clinica-report-card .card-action .btn { border-radius:26px; margin-left:6px; font-weight:700; }
+    @media(max-width:600px) {
+        .clinica-report-container { padding:16px 10px; }
+        .clinica-report-intro { padding:0 12px 16px; }
+        .clinica-report-card .card-action { display:flex; gap:8px; }
+        .clinica-report-card .card-action .btn { flex:1; margin:0; }
+    }
+</style>
 @endsection

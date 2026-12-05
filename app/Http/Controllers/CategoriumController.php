@@ -33,9 +33,12 @@ class CategoriumController extends Controller
         $sucursal = Sucursal::find($persona->sucursal_id);
 
         // Query base: categorías ligadas a la sucursal
-        $query = Categorium::whereHas('relCategoriasucursal', function ($q) use ($sucursal) {
+        $branchCategories = Categorium::whereHas('relCategoriasucursal', function ($q) use ($sucursal) {
             $q->where('sucursal_id', $sucursal->id);
         });
+        $query = (clone $branchCategories)->with([
+            'relCategoriasucursal' => fn ($q) => $q->where('sucursal_id', $sucursal->id),
+        ]);
 
         // Si hay búsqueda
         if ($request->filled('search')) {
@@ -48,10 +51,13 @@ class CategoriumController extends Controller
             });
         }
 
-        // Ordenar por ID y paginar
-        $categorias = $query->orderBy('id', 'asc')->paginate($perPage);
+        // Mantener el orden visible consistente con los controles para subir/bajar.
+        $firstCategoryId = (clone $branchCategories)->orderBy('orden', 'asc')->orderBy('id', 'asc')->value('id');
+        $lastCategoryId = (clone $branchCategories)->orderBy('orden', 'desc')->orderBy('id', 'desc')->value('id');
+        $query->orderBy('orden', 'asc')->orderBy('id', 'asc');
+        $categorias = $query->paginate($perPage);
 
-        return view('categoria.index', compact('categorias', 'operaciones'))
+        return view('categoria.index', compact('categorias', 'operaciones', 'firstCategoryId', 'lastCategoryId'))
             ->with('i', (request()->input('page', 1) - 1) * $categorias->perPage());
     }
 
@@ -96,14 +102,30 @@ class CategoriumController extends Controller
         DB::beginTransaction(); // Iniciar la transacción
 
         try {
-            // Insertar en la tabla 'categoria'
-            $categoria = Categorium::create($request->validated());
+            $persona = Persona::with('sucursal')->findOrFail(Auth::user()->persona_id);
+            $sucursal = $persona->sucursal;
+            abort_unless($sucursal, 403, 'El usuario no tiene una sucursal asignada.');
+
+            $datos = $request->validated();
+            if (!empty($datos['categoria_id'])) {
+                $padreValido = Categorium::whereKey($datos['categoria_id'])
+                    ->whereHas('relCategoriasucursal', fn ($q) => $q->where('sucursal_id', $sucursal->id))
+                    ->exists();
+                abort_unless($padreValido, 422, 'La categoría padre no pertenece a esta sucursal.');
+            }
+            unset($datos['imagen']);
+            $datos['empresa_id'] = $sucursal->empresa_id;
+            $categoria = Categorium::create($datos);
+            if ($request->hasFile('imagen')) {
+                $categoria->imagen = $request->file('imagen')->store('categoria_images', 'public');
+                $categoria->save();
+            }
 
             // Insertar en la tabla 'rel_categoriasucursal'
             $relCategoriaSucursal = new RelCategoriasucursal();
             $relCategoriaSucursal->categoria_id = $categoria->id;
-            $relCategoriaSucursal->sucursal_id = $request->input('sucursal_id');
-            $relCategoriaSucursal->tipocarta = $request->input('tipocarta', 'RECEPCIÓN');
+            $relCategoriaSucursal->sucursal_id = $sucursal->id;
+            $relCategoriaSucursal->tipocarta = 'NINGUNA';
             $relCategoriaSucursal->situacion = $request->input('situacion', 'E');
             $relCategoriaSucursal->save();
 
@@ -118,6 +140,9 @@ class CategoriumController extends Controller
                 'categoria' => $categoria,
                 'redirect_url' => route('categoria.index', ['page' => $pagina_actual])
             ]);
+        } catch (\Illuminate\Http\Exceptions\HttpResponseException|\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            throw $e;
         } catch (\Exception $e) {
             // Si ocurre un error, revertir la transacción
             DB::rollBack();
@@ -135,11 +160,14 @@ class CategoriumController extends Controller
      */
     public function edit($id)
     {
-        $categoria = Categorium::with('relCategoriasucursal')->find($id);
-
         $user = Auth::user();
-        $persona = Persona::find($user->persona_id);
-        $sucursal = Sucursal::find($persona->sucursal_id);
+        $persona = Persona::with('sucursal')->findOrFail($user->persona_id);
+        $sucursal = $persona->sucursal;
+        abort_unless($sucursal, 403, 'El usuario no tiene una sucursal asignada.');
+        $categoria = Categorium::with('relCategoriasucursal')
+            ->whereKey($id)
+            ->whereHas('relCategoriasucursal', fn ($q) => $q->where('sucursal_id', $sucursal->id))
+            ->firstOrFail();
         $sucursal_id = $sucursal->id;
         $empresa_id = $sucursal->empresa_id;
 
@@ -150,32 +178,39 @@ class CategoriumController extends Controller
             ->with('categorias')
             ->get();
 
-        // Obtener el tipocarta actual o asignar null si no existe relación
-        $tipocarta_actual = $categoria->relCategoriasucursal?->tipocarta ?? null;
-
-        return view('categoria.edit', compact('categoria', 'categorias', 'empresa_id', 'sucursal_id', 'tipocarta_actual'));
+        return view('categoria.edit', compact('categoria', 'categorias', 'empresa_id', 'sucursal_id'));
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, $id)
+    public function update(CategoriumRequest $request, $id)
     {
         DB::beginTransaction();
 
         try {
-            $categoria = Categorium::find($id);
-            // Actualizar campos de Categorium manualmente
-            $categoria->descripcion = $request->input('descripcion');
-            $categoria->abreviatura = $request->input('abreviatura');
-            $categoria->categoria_id = $request->input('categoria_id');
-            $categoria->empresa_id = $request->input('empresa_id');
+            $persona = Persona::with('sucursal')->findOrFail(Auth::user()->persona_id);
+            $sucursal = $persona->sucursal;
+            abort_unless($sucursal, 403, 'El usuario no tiene una sucursal asignada.');
+            $categoria = Categorium::whereKey($id)
+                ->whereHas('relCategoriasucursal', fn ($q) => $q->where('sucursal_id', $sucursal->id))
+                ->firstOrFail();
+            $datos = $request->validated();
+            if (!empty($datos['categoria_id'])) {
+                abort_if((int) $datos['categoria_id'] === (int) $categoria->id, 422, 'Una categoría no puede ser su propia categoría padre.');
+                $padreValido = Categorium::whereKey($datos['categoria_id'])
+                    ->whereHas('relCategoriasucursal', fn ($q) => $q->where('sucursal_id', $sucursal->id))
+                    ->exists();
+                abort_unless($padreValido, 422, 'La categoría padre no pertenece a esta sucursal.');
+            }
+            $categoria->descripcion = $datos['descripcion'];
+            $categoria->abreviatura = $datos['abreviatura'];
+            $categoria->categoria_id = $datos['categoria_id'] ?? null;
+            $categoria->empresa_id = $sucursal->empresa_id;
 
             // Para la imagen
             if ($request->hasFile('imagen')) {
-                $file = $request->file('imagen');
-                $path = $file->store('categoria_images', 'public');
-                $categoria->imagen = $path;
+                $categoria->imagen = $request->file('imagen')->store('categoria_images', 'public');
             }
 
             $categoria->save();
@@ -184,12 +219,16 @@ class CategoriumController extends Controller
             $relacion = \App\Models\RelCategoriasucursal::firstOrNew(['categoria_id' => $categoria->id]);
 
 
-            // Actualizar tipocarta
-            $relacion->tipocarta = $request->input('tipocarta');
+            // La clasificación de carta ya no se configura desde el catálogo.
+            // Preserva el valor existente para no alterar categorías usadas por otros módulos.
+            if (!$relacion->exists) {
+                $relacion->tipocarta = 'NINGUNA';
+                $relacion->situacion = 'E';
+            }
 
             // Asignar sucursal_id si es nuevo registro
             if (!$relacion->exists) {
-                $relacion->sucursal_id = $request->input('sucursal_id');
+                $relacion->sucursal_id = $sucursal->id;
             }
 
             $relacion->save();
@@ -198,10 +237,13 @@ class CategoriumController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Categoría y tipo de carta actualizados exitosamente.',
+                'message' => 'Categoría actualizada exitosamente.',
                 'categoria' => $categoria,
                 'redirect_url' => route('categoria.index')
             ]);
+        } catch (\Illuminate\Http\Exceptions\HttpResponseException|\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -231,5 +273,67 @@ class CategoriumController extends Controller
                 'errors' => $e->getMessage()
             ], 500);
         }
+    }
+
+    public function activar($id)
+    {
+        return $this->actualizarSituacion($id, 'A');
+    }
+
+    public function desactivar($id)
+    {
+        return $this->actualizarSituacion($id, 'E');
+    }
+
+    private function actualizarSituacion($id, string $situacion)
+    {
+        $sucursalId = Auth::user()->persona->sucursal_id;
+        $relacion = RelCategoriasucursal::where('categoria_id', $id)
+            ->where('sucursal_id', $sucursalId)
+            ->firstOrFail();
+        $relacion->update(['situacion' => $situacion]);
+
+        return response()->json([
+            'success' => true,
+            'message' => $situacion === 'A' ? 'Categoría activada.' : 'Categoría desactivada.',
+            'redirect_url' => route('categoria.index'),
+        ]);
+    }
+
+    public function moveOrder($id, string $direction)
+    {
+        abort_unless(in_array($direction, ['Subir', 'Bajar'], true), 422);
+
+        $sucursalId = Auth::user()->persona->sucursal_id;
+        $categoria = Categorium::whereKey($id)
+            ->whereHas('relCategoriasucursal', fn ($q) => $q->where('sucursal_id', $sucursalId))
+            ->firstOrFail();
+
+        $neighborQuery = Categorium::whereHas('relCategoriasucursal', fn ($q) => $q->where('sucursal_id', $sucursalId));
+        if ($direction === 'Subir') {
+            $neighbor = $neighborQuery->where(function ($q) use ($categoria) {
+                $q->where('orden', '<', $categoria->orden)
+                    ->orWhere(fn ($q) => $q->where('orden', $categoria->orden)->where('id', '<', $categoria->id));
+            })->orderBy('orden', 'desc')->orderBy('id', 'desc')->first();
+        } else {
+            $neighbor = $neighborQuery->where(function ($q) use ($categoria) {
+                $q->where('orden', '>', $categoria->orden)
+                    ->orWhere(fn ($q) => $q->where('orden', $categoria->orden)->where('id', '>', $categoria->id));
+            })->orderBy('orden')->orderBy('id')->first();
+        }
+
+        if ($neighbor) {
+            DB::transaction(function () use ($categoria, $neighbor) {
+                $orden = $categoria->orden;
+                $categoria->update(['orden' => $neighbor->orden]);
+                $neighbor->update(['orden' => $orden]);
+            });
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Orden de categorías actualizado.',
+            'redirect_url' => route('categoria.index'),
+        ]);
     }
 }
