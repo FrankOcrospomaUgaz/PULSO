@@ -76,6 +76,19 @@ class ClinicaController extends Controller
         };
     }
 
+    private function especialidadesClinicas(int $sucursalId): array
+    {
+        return ProfesionalClinico::where('sucursal_id', $sucursalId)
+            ->whereNotNull('especialidad')
+            ->pluck('especialidad')
+            ->map(fn ($especialidad) => trim((string) $especialidad))
+            ->filter()
+            ->unique(fn ($especialidad) => Str::lower(Str::ascii($especialidad)))
+            ->sort()
+            ->values()
+            ->all();
+    }
+
     public function index(Request $request, string $type)
     {
         [$model, $title] = $this->catalog($type);
@@ -132,7 +145,8 @@ class ClinicaController extends Controller
                 'accion', 'registroClinico', 'row', 'title', 'type', 'seleccionarEnCita', 'rolPacienteClinico'
             ));
         }
-        return view('clinica.form', ['row' => null, 'title' => $title, 'type' => $type, 'seleccionarEnCita' => $seleccionarEnCita]);
+        $especialidades = $type === 'servicios-clinicos' ? $this->especialidadesClinicas($this->sucursal($request)) : [];
+        return view('clinica.form', ['row' => null, 'title' => $title, 'type' => $type, 'seleccionarEnCita' => $seleccionarEnCita, 'especialidades' => $especialidades]);
     }
 
     public function store(Request $request, string $type)
@@ -141,6 +155,9 @@ class ClinicaController extends Controller
         if (in_array($type, ['pacientes', 'profesionales'], true)) {
             $rules['numero_documento'] = ['nullable', 'string', 'max:30', Rule::unique($type === 'pacientes' ? 'paciente_clinico' : 'profesional_clinico', 'numero_documento')
                 ->where('sucursal_id', $this->sucursal($request))->where('tipo_documento', $request->input('tipo_documento'))];
+        }
+        if ($type === 'servicios-clinicos') {
+            $rules['especialidad'] = ['required', 'string', 'max:150', Rule::in($this->especialidadesClinicas($this->sucursal($request)))];
         }
         $data = $request->validate($rules);
         if ($type === 'pacientes' && !empty($data['fecha_nacimiento']) && Carbon::parse($data['fecha_nacimiento'])->age < 18 && empty($data['tutor_nombres'])) {
@@ -198,7 +215,9 @@ class ClinicaController extends Controller
                 'accion', 'registroClinico', 'row', 'title', 'type', 'editing', 'rolPacienteClinico'
             ));
         }
-        return view('clinica.form', compact('row', 'title', 'type'));
+        $especialidades = $type === 'servicios-clinicos' ? $this->especialidadesClinicas($this->sucursal($request)) : [];
+        if ($type === 'servicios-clinicos' && $row->especialidad && !in_array($row->especialidad, $especialidades, true)) $especialidades[] = $row->especialidad;
+        return view('clinica.form', compact('row', 'title', 'type', 'especialidades'));
     }
 
     public function update(Request $request, int $id, string $type)
@@ -208,6 +227,11 @@ class ClinicaController extends Controller
         if (in_array($type, ['pacientes', 'profesionales'], true)) {
             $rules['numero_documento'] = ['nullable', 'string', 'max:30', Rule::unique($type === 'pacientes' ? 'paciente_clinico' : 'profesional_clinico', 'numero_documento')
                 ->where('sucursal_id', $this->sucursal($request))->where('tipo_documento', $request->input('tipo_documento'))->ignore($id)];
+        }
+        if ($type === 'servicios-clinicos') {
+            $allowed = $this->especialidadesClinicas($this->sucursal($request));
+            if ($row->especialidad && !in_array($row->especialidad, $allowed, true)) $allowed[] = $row->especialidad;
+            $rules['especialidad'] = ['required', 'string', 'max:150', Rule::in($allowed)];
         }
         $data = $request->validate($rules);
         if ($type === 'pacientes' && !empty($data['fecha_nacimiento']) && Carbon::parse($data['fecha_nacimiento'])->age < 18 && empty($data['tutor_nombres'])) {

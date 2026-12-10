@@ -2,7 +2,7 @@
     <div class="main-body clinica-crud-page">
         <div class="row" style="margin-top:0">
             <div class="col s12">
-                <div class="card-content"><span class="card-title"><i class="fa-solid {{ $editing ? 'fa-pen-to-square' : 'fa-plus' }} left"></i>{{ $editing ? 'Editar' : 'Nuevo' }} {{ strtolower($title) }}</span></div>
+                <div class="card-content"><p class="card-title clinica-form-title" id="modal-title"><i class="fa-solid {{ $editing ? 'fa-pen-to-square' : 'fa-plus' }}"></i>{{ $editing ? 'Editar' : 'Nuevo' }} {{ strtolower($title) }}</p></div>
                 <div class="card-body bg-white">
 
                         @if($errors->any())
@@ -17,7 +17,7 @@
                             @if($type==='servicios-clinicos')
                                 <div class="row">
                                     <div class="input-field col s12 m6"><input id="nombre" name="nombre" required maxlength="150" value="{{ old('nombre',$row->nombre??'') }}"><label for="nombre" class="{{ old('nombre',$row->nombre??'') ? 'active' : '' }}">Nombre del servicio</label>@error('nombre')<small class="red-text">{{ $message }}</small>@enderror</div>
-                                    <div class="input-field col s12 m6"><input id="especialidad" name="especialidad" required maxlength="150" value="{{ old('especialidad',$row->especialidad??'') }}"><label for="especialidad" class="{{ old('especialidad',$row->especialidad??'') ? 'active' : '' }}">Especialidad asociada</label>@error('especialidad')<small class="red-text">{{ $message }}</small>@enderror</div>
+                                    <div class="input-field col s12 m6"><select id="especialidad" name="especialidad" required><option value="" disabled @selected(!old('especialidad',$row->especialidad??''))>Selecciona una especialidad</option>@foreach($especialidades ?? [] as $especialidad)<option value="{{ $especialidad }}" @selected(old('especialidad',$row->especialidad??'') === $especialidad)>{{ $especialidad }}</option>@endforeach</select><label for="especialidad">Especialidad asociada</label>@if(empty($especialidades))<small class="grey-text">Registra primero un profesional con especialidad.</small>@endif @error('especialidad')<small class="red-text">{{ $message }}</small>@enderror</div>
                                     <div class="input-field col s12 m4"><input id="duracion_minutos" type="number" min="5" max="480" name="duracion_minutos" required value="{{ old('duracion_minutos',$row->duracion_minutos??30) }}"><label for="duracion_minutos" class="active">Duración (minutos)</label>@error('duracion_minutos')<small class="red-text">{{ $message }}</small>@enderror</div>
                                     <div class="input-field col s12"><textarea id="descripcion" name="descripcion" class="materialize-textarea">{{ old('descripcion',$row->descripcion??'') }}</textarea><label for="descripcion" class="{{ old('descripcion',$row->descripcion??'') ? 'active' : '' }}">Descripción</label>@error('descripcion')<small class="red-text">{{ $message }}</small>@enderror</div>
                                     <div class="input-field col s12 m4"><input id="precio" type="number" min="0" step="0.01" name="precio" required value="{{ old('precio',$row->precio??'0.00') }}"><label for="precio" class="active">Precio (S/)</label>@error('precio')<small class="red-text">{{ $message }}</small>@enderror</div>
