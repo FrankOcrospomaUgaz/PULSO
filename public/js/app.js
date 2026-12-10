@@ -66,6 +66,7 @@ document.addEventListener('DOMContentLoaded', function () {
     inicializarCalendarioClinico(document);
     inicializarAutocompletesClinicos(document);
     inicializarFormularioCitaClinica(document);
+    inicializarFormularioTicketClinico(document);
     inicializarAccionesCitas(document);
 
     inicializarEventosDeMovimiento();
@@ -901,6 +902,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
         let vieneDeMenuLateral = $(this).closest('#slide-out').length > 0;
         let vieneDeAccesoRapido = $(this).closest('.nav-wrapper').length > 0;
+
+        if (this.classList.contains('ticket-back-to-list')) {
+            const listIndex = breadcrumbStack.findIndex(item => item.title === 'Tickets de atención');
+            if (listIndex >= 0) breadcrumbStack = breadcrumbStack.slice(0, listIndex + 1);
+        }
 
         // Si viene del menú lateral o de los accesos rápidos, reiniciar breadcrumb dejando solo "Inicio" y el nuevo título
         if (vieneDeAccesoRapido) {
@@ -7294,6 +7300,7 @@ function cargarContenidoDinamicamente(url) {
                 inicializarCalendarioClinico(contenedor);
                 inicializarAutocompletesClinicos(contenedor);
                 inicializarFormularioCitaClinica(contenedor);
+                inicializarFormularioTicketClinico(contenedor);
                 inicializarAccionesCitas(contenedor);
             } else {
                 M.AutoInit();
@@ -7304,6 +7311,7 @@ function cargarContenidoDinamicamente(url) {
                 inicializarCalendarioClinico(document);
                 inicializarAutocompletesClinicos(document);
                 inicializarFormularioCitaClinica(document);
+                inicializarFormularioTicketClinico(document);
                 inicializarAccionesCitas(document);
             }
 
@@ -8312,6 +8320,157 @@ function inicializarAutocompletesClinicos(contenedor = document) {
     });
 }
 
+function inicializarFormularioTicketClinico(contenedor = document) {
+    const form = contenedor.querySelector('#ticket-form');
+    if (!form || form.dataset.initialized === '1') return;
+
+    const rows = form.querySelector('#ticket-details');
+    const addButton = form.querySelector('#ticket-add-detail');
+    const splitToggle = form.querySelector('#ticket-split');
+    const totalOutput = form.querySelector('#ticket-total');
+    const errorsOutput = form.querySelector('#ticket-errors');
+    if (!rows || !addButton || !splitToggle || !totalOutput) return;
+
+    let services = [];
+    let professionals = [];
+    let oldDetails = [];
+    try {
+        services = JSON.parse(form.dataset.services || '[]');
+        professionals = JSON.parse(form.dataset.professionals || '[]');
+        oldDetails = JSON.parse(form.dataset.oldDetails || '[]');
+    } catch (error) {
+        console.error('No se pudieron leer las opciones del ticket clínico.', error);
+    }
+
+    form.dataset.initialized = '1';
+    const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('es');
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[char]);
+    const money = value => `S/ ${Number(value || 0).toFixed(2)}`;
+    const initializeSelect = select => {
+        if (!select || select.classList.contains('browser-default') || !window.M?.FormSelect) return;
+        const instance = M.FormSelect.getInstance(select);
+        if (instance) instance.destroy();
+        M.FormSelect.init(select);
+    };
+
+    const updateTotal = (changedField = null) => {
+        let total = 0;
+        rows.querySelectorAll('tr').forEach(row => {
+            const quantity = Number(row.querySelector('[data-field="cantidad"]').value) || 0;
+            const price = Number(row.querySelector('[data-field="precio"]').value) || 0;
+            const discount = Number(row.querySelector('[data-field="descuento"]').value) || 0;
+            const discountType = row.querySelector('[data-field="descuento_tipo"]').value;
+            const base = quantity * price;
+            const reduction = discountType === 'PORCENTAJE' ? base * discount / 100 : discount;
+            const subtotal = Math.max(0, base - reduction);
+            row.querySelector('[data-field="subtotal"]').textContent = money(subtotal);
+            total += subtotal;
+
+            const hospital = row.querySelector('[data-field="participacion_hospital"]');
+            const professional = row.querySelector('[data-field="participacion_profesional"]');
+            if (!splitToggle.checked) {
+                hospital.value = subtotal.toFixed(2);
+                professional.value = '0.00';
+            } else if (changedField === row.querySelector('[data-field="participacion_profesional"]')) {
+                hospital.value = (subtotal - (Number(professional.value) || 0)).toFixed(2);
+            } else if (changedField === hospital) {
+                professional.value = (subtotal - (Number(hospital.value) || 0)).toFixed(2);
+            } else if (row.dataset.splitInitialized !== '1' || ['cantidad', 'precio', 'descuento', 'descuento_tipo'].includes(changedField?.dataset?.field)) {
+                hospital.value = subtotal.toFixed(2);
+                professional.value = '0.00';
+                row.dataset.splitInitialized = '1';
+            }
+        });
+        totalOutput.textContent = money(total);
+        form.querySelectorAll('.ticket-split-column').forEach(cell => cell.classList.toggle('is-visible', splitToggle.checked));
+        rows.querySelectorAll('.ticket-split-cell').forEach(cell => { cell.hidden = !splitToggle.checked; });
+    };
+
+    const addRow = (detail = {}) => {
+        const rowIndex = rows.querySelectorAll('tr').length;
+        const serviceOptions = services.map(service => `<option value="${escapeHtml(service.id)}" ${String(service.id) === String(detail.servicio_id || '') ? 'selected' : ''}>${escapeHtml(service.name)}</option>`).join('');
+        const specialty = services.find(service => String(service.id) === String(detail.servicio_id || ''))?.specialty || '';
+        const proOptions = professionals.filter(person => !specialty || normalize(person.specialty) === normalize(specialty));
+        const professionalOptions = proOptions.map(person => `<option value="${escapeHtml(person.id)}" ${String(person.id) === String(detail.profesional_id || '') ? 'selected' : ''}>${escapeHtml(person.name)}</option>`).join('');
+        const input = (field, value, type = 'number', extra = '') => `<input type="${type}" data-field="${field}" name="detalles[${rowIndex}][${field}]" value="${escapeHtml(value)}" ${extra}>`;
+        const serviceSelect = `<select data-field="servicio_id" name="detalles[${rowIndex}][servicio_id]"><option value="">Selecciona</option>${serviceOptions}</select>`;
+        const professionalSelect = `<select data-field="profesional_id" name="detalles[${rowIndex}][profesional_id]"><option value="">Selecciona</option>${professionalOptions}</select>`;
+        const discountType = `<select data-field="descuento_tipo" name="detalles[${rowIndex}][descuento_tipo]"><option value="PORCENTAJE" ${detail.descuento_tipo !== 'MONTO' ? 'selected' : ''}>%</option><option value="MONTO" ${detail.descuento_tipo === 'MONTO' ? 'selected' : ''}>S/</option></select>`;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${serviceSelect}</td><td>${professionalSelect}</td><td>${input('descripcion', detail.descripcion || '', 'text', 'maxlength="255" required')}</td><td>${input('cantidad', detail.cantidad || '1', 'number', 'min="0.01" step="0.01" required')}</td><td>${input('precio', detail.precio || '0', 'number', 'min="0" step="0.01" required')}</td><td>${discountType}</td><td>${input('descuento', detail.descuento || '0', 'number', 'min="0" step="0.01"')}</td><td class="ticket-split-cell">${input('participacion_hospital', detail.participacion_hospital || '0', 'number', 'min="0" step="0.01"')}</td><td class="ticket-split-cell">${input('participacion_profesional', detail.participacion_profesional || '0', 'number', 'min="0" step="0.01"')}</td><td data-field="subtotal">S/ 0.00</td><td><button type="button" class="btn-flat red-text ticket-remove-detail" aria-label="Eliminar detalle"><i class="fa-solid fa-trash"></i></button></td>`;
+        rows.appendChild(tr);
+        tr.querySelectorAll('select').forEach(initializeSelect);
+        tr.querySelector('[data-field="servicio_id"]').addEventListener('change', event => {
+            const service = services.find(item => String(item.id) === event.target.value);
+            const desc = tr.querySelector('[data-field="descripcion"]');
+            const price = tr.querySelector('[data-field="precio"]');
+            if (service) {
+                desc.value = service.description || service.name || '';
+                price.value = Number(service.price || 0).toFixed(2);
+                const allowedProfessionals = professionals.filter(person => normalize(person.specialty) === normalize(service.specialty));
+                const profSelect = tr.querySelector('[data-field="profesional_id"]');
+                const previousProfessional = profSelect.value;
+                const professionalInstance = M.FormSelect.getInstance(profSelect);
+                if (professionalInstance) professionalInstance.destroy();
+                profSelect.innerHTML = '<option value="">Selecciona</option>' + allowedProfessionals.map(person => `<option value="${escapeHtml(person.id)}">${escapeHtml(person.name)}</option>`).join('');
+                profSelect.value = allowedProfessionals.some(person => String(person.id) === previousProfessional) ? previousProfessional : '';
+                initializeSelect(profSelect);
+            }
+            updateTotal(price);
+        });
+        tr.addEventListener('input', event => updateTotal(event.target));
+        tr.addEventListener('change', event => updateTotal(event.target));
+        updateTotal();
+    };
+
+    addButton.addEventListener('click', () => addRow());
+    splitToggle.addEventListener('change', updateTotal);
+    rows.addEventListener('click', event => {
+        const removeButton = event.target.closest('.ticket-remove-detail');
+        if (!removeButton) return;
+        removeButton.closest('tr').remove();
+        if (!rows.querySelector('tr')) addRow();
+        updateTotal();
+    });
+    (oldDetails.length ? oldDetails : [{}]).forEach(detail => addRow(detail));
+    const detailTableWrap = rows.closest('.ticket-detail-table-wrap');
+    if (detailTableWrap) detailTableWrap.scrollLeft = 0;
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!form.reportValidity()) return;
+        const submitButton = form.querySelector('[type="submit"]') || form.ownerDocument.querySelector(`[form="${form.id}"][type="submit"]`);
+        submitButton.disabled = true;
+        errorsOutput.hidden = true;
+        errorsOutput.textContent = '';
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+            });
+            const payload = await response.json();
+            if (!response.ok) {
+                const messages = Object.values(payload.errors || {}).flat();
+                throw new Error(messages.join(' ') || payload.message || 'No se pudo registrar el ticket.');
+            }
+            M.Modal.getInstance(document.getElementById('modal'))?.close();
+            await cargarContenidoDinamicamente(payload.redirect_url);
+            const title = `Ticket ${payload.ticket_number}`;
+            breadcrumbStack = breadcrumbStack.filter(item => item.title !== 'Nuevo ticket' && !/^Ticket \d+$/.test(item.title));
+            breadcrumbStack.push({ title, url: payload.redirect_url, icono: 'fa-solid fa-ticket' });
+            actualizarCabecera('fa-solid fa-ticket', title, payload.redirect_url);
+            M.toast({ html: payload.message || 'Ticket registrado correctamente.', classes: 'green darken-1 rounded' });
+        } catch (error) {
+            errorsOutput.textContent = error.message;
+            errorsOutput.hidden = false;
+            errorsOutput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } finally {
+            if (form.isConnected) submitButton.disabled = false;
+        }
+    });
+}
+
 function inicializarFormularioCitaClinica(contenedor = document) {
     const form = contenedor.querySelector('#cita-reserva-form');
     const availability = contenedor.querySelector('#availability');
@@ -9312,6 +9471,7 @@ function inicializarModal() {
                 document.getElementById('modal-body-content').innerHTML = html;
                 M.updateTextFields();
                 inicializarEtiquetasFlotantes(document.getElementById('modal-body-content'));
+                inicializarFormularioTicketClinico(document.getElementById('modal-body-content'));
 
                 const modalInstance = M.Modal.getInstance(document.getElementById('modal'));
                 modalInstance.open();

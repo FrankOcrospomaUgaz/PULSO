@@ -180,7 +180,8 @@ textarea.materialize-textarea:focus:not([readonly]) {
     min-height: 72px;
     padding: 12px 24px;
     border-top: 1px solid var(--pulso-line);
-    background: #fbfcfe;
+    background: transparent;
+    box-shadow: none;
 }
 
 .modal .modal-footer .btn,
@@ -1336,6 +1337,24 @@ textarea.materialize-textarea:focus:not([readonly]) {
     line-height: 1.3;
 }
 
+#modal:has(.clinica-form) .clinica-form-title,
+#modal:has(.clinica-persona-form) .clinica-form-title {
+    position: relative;
+    margin: 0;
+    padding: 4px 42px 0;
+    text-align: center;
+    color: #424242;
+    font-size: 1.6rem;
+    line-height: 1.3;
+}
+
+#modal:has(.clinica-form) .clinica-form-title i,
+#modal:has(.clinica-persona-form) .clinica-form-title i {
+    position: absolute;
+    left: 0;
+    top: 5px;
+}
+
 .clinica-form .card-body {
     padding: 4px 28px 0;
 }
@@ -1390,6 +1409,89 @@ textarea.materialize-textarea:focus:not([readonly]) {
     .producto-form-footer .btn { flex: 1; }
 }
 
+.ticket-filter-form { display:flex; align-items:flex-end; flex-wrap:wrap; gap:12px; margin-bottom:12px; }
+.ticket-filter-form .input-field { flex:1 1 230px; margin:0; }
+.ticket-filter-form .btn { margin:0; }
+.ticket-list-toolbar { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; margin:0 0 12px; }
+.ticket-filter-form { flex:1 1 auto; }
+.ticket-new-button { flex:0 0 auto; margin-top:0; }
+.ticket-page-actions { display:flex; justify-content:flex-end; align-items:center; gap:10px; margin:0 0 12px; }
+.ticket-modal-content { max-height:78vh !important; }
+#modal:has(.ticket-modal-content) .ticket-modal-content { padding:30px 44px; }
+#modal:has(.ticket-modal-content) { width:min(88vw, 1280px); }
+.ticket-modal-title { display:flex; align-items:center; justify-content:center; gap:10px; margin:0 0 18px; color:#243b80; font-weight:750; text-align:center; }
+.ticket-modal-content .ticket-form-section { margin:14px 0; padding:8px 0; border:0; border-radius:0; background:transparent; }
+.ticket-modal-content .ticket-details-section { padding:16px 12px; }
+.ticket-modal-content .ticket-detail-table { min-width:1000px; }
+@media (max-width: 700px) {
+    .ticket-list-toolbar { flex-wrap:wrap; }
+    .ticket-filter-form { flex:1 1 100%; }
+    .ticket-new-button { margin-left:auto; }
+}
+.ticket-table-toolbar { display:flex; align-items:center; gap:10px; margin:14px 0; color:#27334e; }
+.ticket-table-toolbar select { width:90px; border:1px solid #cfd7e5; border-radius:7px; padding:5px 8px; }
+.ticket-page .card.main-content > .card-content { padding:24px; }
+.ticket-page-heading,.ticket-section-heading { display:flex; align-items:center; justify-content:space-between; gap:20px; margin-bottom:22px; }
+.ticket-page-heading h4 { display:flex; align-items:center; gap:11px; margin:5px 0 6px; color:#243b80; font-size:1.55rem; font-weight:750; }
+.ticket-page-heading p,.ticket-section-heading p { margin:0; color:#6b7890; }
+.ticket-eyebrow { color:#687ba8; font-size:.76rem; font-weight:800; letter-spacing:.11em; text-transform:uppercase; }
+.ticket-form-section { margin:22px 0; padding:21px; border:1px solid #e3e8f0; border-radius:13px; background:#fff; }
+.ticket-form-section h5 { margin:0 0 17px; color:#27334e; font-size:1.05rem; font-weight:750; }
+.ticket-fields-grid { margin-bottom:8px; }
+.ticket-field { min-width:0; }
+.ticket-details-section { padding:20px 16px; }
+.ticket-section-heading { margin-bottom:14px; }
+.ticket-section-heading h5 { margin-bottom:4px; }
+.ticket-split-toggle { display:inline-flex; align-items:center; margin:0 0 14px; }
+.ticket-detail-table-wrap { width:100%; overflow-x:auto; }
+.ticket-detail-table { width:100%; min-width:1080px; border-collapse:collapse; }
+.ticket-detail-table th,.ticket-detail-table td { padding:9px 8px; border-bottom:1px solid #e5e9f0; text-align:left; vertical-align:middle; }
+.ticket-detail-table th { color:#57657f; font-size:.75rem; white-space:nowrap; }
+.ticket-detail-table input,.ticket-detail-table select { width:100%; min-width:72px; height:38px; box-sizing:border-box; padding:0 8px; border:1px solid #d5dce8; border-radius:6px; background:#fff; color:#27334e; }
+.ticket-detail-table td:first-child select,.ticket-detail-table td:nth-child(2) select { min-width:150px; }
+.ticket-detail-table td:first-child .select-wrapper,.ticket-detail-table td:nth-child(2) .select-wrapper { width:100%; min-width:150px; }
+.ticket-detail-table .select-wrapper { height:38px; margin:0; }
+.ticket-detail-table .select-wrapper input.select-dropdown { height:38px; margin:0; padding:0 26px 0 0; line-height:38px; border:0; border-bottom:1px solid #9e9e9e; border-radius:0; box-shadow:none; box-sizing:border-box; }
+.ticket-detail-table td:nth-child(3) input { min-width:165px; }
+.ticket-detail-table .ticket-subtotal { min-width:96px; color:#243b80; font-weight:750; white-space:nowrap; }
+.ticket-split-column { display:none; }
+.ticket-split-column.is-visible { display:table-cell; }
+.ticket-invalid-split { background:#fff6f4; }
+.ticket-total-bar { display:flex; justify-content:flex-end; align-items:center; gap:28px; margin:18px 5px 4px; color:#47536a; font-weight:700; }
+.ticket-total-bar strong { color:#243b80; font-size:1.35rem; }
+.ticket-form-actions { display:flex; justify-content:flex-end; align-items:center; gap:10px; padding:5px 8px 18px; }
+.ticket-print-card { max-width:1050px; margin:0 auto; padding:30px; border:1px solid #e1e6ee; border-radius:12px; background:#fff; }
+.ticket-print-header { display:flex; align-items:center; justify-content:space-between; padding-bottom:20px; border-bottom:2px solid #24448c; }
+.ticket-print-header h3 { margin:0; color:#243b80; font-size:1.45rem; font-weight:800; }
+.ticket-print-header p { margin:4px 0 0; color:#6b7890; }
+.ticket-print-number { display:flex; align-items:center; gap:10px; color:#61708a; }
+.ticket-print-number strong { color:#243b80; font-size:1.8rem; }
+.ticket-print-info { display:grid; grid-template-columns:2fr 1fr 1fr 1.4fr; gap:16px; padding:20px 0; }
+.ticket-print-info div { display:flex; flex-direction:column; gap:4px; }
+.ticket-print-info small { color:#71809a; font-size:.75rem; }
+.ticket-print-info strong { color:#27334e; }
+.ticket-print-info span { color:#62708a; font-size:.86rem; }
+.ticket-show-table { min-width:800px; }
+.ticket-show-table tfoot th { color:#243b80; font-size:1rem; }
+.ticket-print-footer { display:flex; justify-content:space-between; margin-top:18px; padding-top:12px; border-top:1px solid #e1e6ee; color:#68758b; font-size:.82rem; }
+@media (max-width:800px) {
+    .ticket-print-info { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .ticket-page .card.main-content > .card-content { padding:16px; }
+}
+@media (max-width:520px) {
+    .ticket-page-heading,.ticket-section-heading { align-items:flex-start; flex-direction:column; }
+    .ticket-total-bar { justify-content:space-between; }
+    .ticket-print-card { padding:16px; }
+}
+@media print {
+    body * { visibility:hidden !important; }
+    .ticket-print-card,.ticket-print-card * { visibility:visible !important; }
+    .ticket-print-card { position:absolute; inset:0 auto auto 0; width:100%; max-width:none; margin:0; padding:16px; border:0; border-radius:0; }
+    .no-print,.pulso-navigation,#slide-out,.page-footer,.fixed-action-btn { display:none !important; }
+    .ticket-show-table { min-width:0; font-size:10px; }
+    .ticket-show-table th,.ticket-show-table td { padding:6px 4px; }
+}
+
 .clinica-form .modal-footer {
     display: flex;
     align-items: center;
@@ -1397,6 +1499,25 @@ textarea.materialize-textarea:focus:not([readonly]) {
     gap: 8px;
     margin: 10px -28px 0;
     padding: 12px 28px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.clinica-form .modal-footer .btn,
+.clinica-form .modal-footer .btn-flat {
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+.clinica-form .modal-footer .btn:hover,
+.clinica-form .modal-footer .btn-flat:hover {
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+.clinica-form .modal-footer .btn-flat:hover {
+    background: transparent;
 }
 
 @media (max-width: 600px) {

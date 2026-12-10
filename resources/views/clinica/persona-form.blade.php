@@ -2,7 +2,7 @@
     <div class="row" style="margin-top:0">
         <div class="col s12">
             <div class="card-content">
-                <span class="card-title"><i class="fa-solid fa-plus left"></i>Pacientes | Nuevo</span>
+                <p class="card-title clinica-form-title" id="modal-title"><i class="fa-solid {{ !empty($editing) ? 'fa-pen-to-square' : 'fa-plus' }}"></i>Pacientes | {{ !empty($editing) ? 'Editar' : 'Nuevo' }}</p>
             </div>
             <div class="card-body bg-white">
                 <form id="form" method="POST" enctype="multipart/form-data" class="clinica-form">

@@ -191,6 +191,10 @@ Route::get('/conceptos-pago-por-tipo/{tipo}', [App\Http\Controllers\ConceptoPago
         Route::delete($path.'/{id}', [$controller, 'destroy'])->defaults('type', $type)->whereNumber('id')->name($type.'.destroy');
     }
     Route::get('/citas', [App\Http\Controllers\ClinicaController::class, 'citas'])->name('citas.index');
+    Route::get('/tickets-clinicos', [App\Http\Controllers\TicketClinicoController::class, 'index'])->name('tickets.index');
+    Route::get('/tickets-clinicos/create', [App\Http\Controllers\TicketClinicoController::class, 'create'])->name('tickets.create');
+    Route::post('/tickets-clinicos', [App\Http\Controllers\TicketClinicoController::class, 'store'])->name('tickets.store');
+    Route::get('/tickets-clinicos/{id}', [App\Http\Controllers\TicketClinicoController::class, 'show'])->whereNumber('id')->name('tickets.show');
     Route::get('/autocomplete/pacientes-clinicos', [App\Http\Controllers\ClinicaController::class, 'autocompletePacientes'])->name('autocomplete.pacientes-clinicos');
     Route::get('/autocomplete/profesionales-clinicos', [App\Http\Controllers\ClinicaController::class, 'autocompleteProfesionales'])->name('autocomplete.profesionales-clinicos');
     Route::get('/citas/disponibilidad', [App\Http\Controllers\ClinicaController::class, 'disponibilidad'])->name('citas.disponibilidad');
