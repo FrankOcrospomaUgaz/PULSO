@@ -16,6 +16,8 @@
 
     <div id="clinica-cita-modal" class="modal modal-fixed-footer clinica-cita-modal" data-status-url-template="{{ route('citas.estado', ['id' => '__ID__']) }}">
         <div class="modal-content">
+            <div class="main-body"><div class="row"><div class="col s12">
+            <div class="card-content">
             <div class="clinica-cita-modal-heading">
                 <div>
                     <span class="clinica-cita-eyebrow">Detalle de atención</span>
@@ -24,7 +26,9 @@
                 </div>
                 <span id="clinica-cita-estado" class="clinica-cita-status"></span>
             </div>
+            </div>
 
+            <div class="card-body bg-white">
             <div class="clinica-cita-detail-grid">
                 <section class="clinica-cita-detail-card">
                     <h6><i class="fa-solid fa-user-injured"></i> Paciente</h6>
@@ -57,7 +61,7 @@
                 @csrf
                 @method('PATCH')
                 <h6>Actualizar cita</h6>
-                <div class="row" style="margin-bottom:0">
+                <div class="row without-tb" style="margin-bottom:0">
                     <div class="input-field col s12 m6">
                         <select id="clinica-cita-nuevo-estado" name="estado" class="browser-default" required>
                             <option value="">Selecciona una acción</option>
@@ -74,6 +78,8 @@
                     <div class="col s12"><button id="clinica-cita-guardar-estado" type="submit" class="btn waves-effect waves-light"><i class="fa-solid fa-check left"></i>Guardar cambios</button></div>
                 </div>
             </form>
+            </div>
+            </div></div></div>
         </div>
         <div class="modal-footer">
             <a href="{{ route('citas.index') }}" class="btn-flat btn-cargar-crud" data-titulo="Citas y reservas" data-icono="fa-regular fa-calendar-check left">Gestionar agenda</a>
@@ -83,12 +89,13 @@
 
     <div id="clinica-nueva-cita-modal" class="modal modal-fixed-footer clinica-nueva-cita-modal">
         <div class="modal-content">
-            <div class="clinica-nueva-cita-heading">
-                <span class="clinica-cita-eyebrow">Agenda clínica</span>
-                <h4><i class="fa-solid fa-calendar-plus"></i> Nueva cita</h4>
-                <p>Selecciona paciente, profesional y servicio para revisar horarios disponibles.</p>
-            </div>
-            @include('clinica.partials.reserva-form', ['redirectUrl' => route('calendario-citas.index')])
+            <div class="main-body"><div class="row"><div class="col s12">
+                <div class="card-content"><p class="grey-text text-darken-3 without-tb center card-title"><i class="fa-solid fa-calendar-plus left"></i>Agenda clínica | Nueva cita</p></div>
+                <div class="card-body bg-white">
+                    <p class="grey-text">Selecciona paciente, profesional y servicio para revisar horarios disponibles.</p>
+                    @include('clinica.partials.reserva-form', ['redirectUrl' => route('calendario-citas.index')])
+                </div>
+            </div></div></div>
         </div>
         <div class="modal-footer">
             <button type="button" class="modal-close btn-flat">Cerrar</button>

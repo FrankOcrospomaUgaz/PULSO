@@ -120,6 +120,7 @@ class ClinicaController extends Controller
     {
         [, $title] = $this->catalog($type);
         $seleccionarEnCita = $request->boolean('seleccionar_en_cita');
+        $seleccionarEnTicket = $request->boolean('seleccionar_en_ticket');
         if ($type === 'pacientes') {
             $rolPacienteClinico = Rol::whereRaw('LOWER(TRIM(descripcion)) = ?', ['paciente'])->first()
                 ?? Rol::whereRaw('LOWER(TRIM(descripcion)) = ?', ['cliente'])->first()
@@ -142,7 +143,7 @@ class ClinicaController extends Controller
             return view('clinica.persona-form', compact(
                 'persona', 'personamaestros', 'departamentos', 'provincias', 'distritos',
                 'sucursal_id', 'sucursal', 'perfiles', 'opciones', 'roles', 'opcion',
-                'accion', 'registroClinico', 'row', 'title', 'type', 'seleccionarEnCita', 'rolPacienteClinico'
+                'accion', 'registroClinico', 'row', 'title', 'type', 'seleccionarEnCita', 'seleccionarEnTicket', 'rolPacienteClinico'
             ));
         }
         $especialidades = $type === 'servicios-clinicos' ? $this->especialidadesClinicas($this->sucursal($request)) : [];
@@ -316,6 +317,10 @@ class ClinicaController extends Controller
     {
         $term = trim((string) $request->query('q', ''));
         $query = ProfesionalClinico::where('sucursal_id', $this->sucursal($request))->where('activo', true);
+        $especialidad = trim((string) $request->query('especialidad', ''));
+        if ($especialidad !== '') {
+            $query->where('especialidad', $especialidad);
+        }
         if ($term !== '') {
             $query->where(function ($query) use ($term) {
                 $query->where('nombres', 'ilike', "%{$term}%")
@@ -330,6 +335,27 @@ class ClinicaController extends Controller
                 'id' => $profesional->id,
                 'label' => trim($profesional->nombres.' '.$profesional->apellidos).' · '.$profesional->especialidad,
                 'especialidad' => $profesional->especialidad,
+            ]);
+
+        return response()->json($items);
+    }
+
+    public function autocompleteServicios(Request $request)
+    {
+        $term = trim((string) $request->query('q', ''));
+        $query = ServicioClinico::where('sucursal_id', $this->sucursal($request))->where('activo', true);
+        if ($term !== '') {
+            $query->where(function ($query) use ($term) {
+                $query->where('nombre', 'ilike', "%{$term}%")
+                    ->orWhere('descripcion', 'ilike', "%{$term}%")
+                    ->orWhere('especialidad', 'ilike', "%{$term}%");
+            });
+        }
+
+        $items = $query->orderBy('nombre')->limit(10000)->get()
+            ->map(fn ($servicio) => [
+                'id' => $servicio->id,
+                'label' => $servicio->nombre.' · '.$servicio->especialidad.' · S/ '.number_format((float) $servicio->precio, 2),
             ]);
 
         return response()->json($items);

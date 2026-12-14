@@ -89,22 +89,33 @@
                                 <tbody>
                                     @foreach ($relseccionsucursalperfiles as $relseccionsucursalperfil)
                                         <tr>
-                                            <td>{{ $relseccionsucursalperfil->seccione->descripcion }}</td>
+                                            <td>{{ $relseccionsucursalperfil->seccione?->descripcion ?? 'Sección no disponible' }}</td>
                                             <td>{{ $relseccionsucursalperfil->menuopcione->descripcion ?? '' }}</td>
-                                            <td style="max-width: 100%">{{ $relseccionsucursalperfil->seccione->comentario }}
+                                            <td style="max-width: 100%">{{ $relseccionsucursalperfil->seccione?->comentario ?? '' }}
                                             </td>
                                             <td>
                                                 @foreach ($operaciones as $operacion)
                                                     @if ($operacion->tipo == 'Registro')
                                                         @if ($operacion->accion === 'rel_seccionsucursalperfil.edit')
                                                             <a href="{{ route($operacion->accion, $relseccionsucursalperfil->id) }}"
-                                                                class="btn-floating {{ $operacion->color }} darken-1 waves-light tooltipped btn-crear"
+                                                                class="btn-floating btn-small {{ $operacion->color }} darken-1 waves-light tooltipped btn-crear"
                                                                 data-tooltip="{{ $operacion->descripcion }}">
                                                                 {!! $operacion->imagen !!}
                                                             </a>
                                                         @endif
                                                     @endif
                                                 @endforeach
+                                                <form action="{{ route('rel_seccionsucursalperfil.destroy', $relseccionsucursalperfil->id) }}"
+                                                    method="POST" class="delete-form" style="display:inline;">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit"
+                                                        class="btn-floating btn-small red darken-1 waves-effect waves-light tooltipped"
+                                                        data-position="top" data-tooltip="Eliminar sección"
+                                                        aria-label="Eliminar sección">
+                                                        <i class="fa-solid fa-trash"></i>
+                                                    </button>
+                                                </form>
                                             </td>
                                         </tr>
                                     @endforeach

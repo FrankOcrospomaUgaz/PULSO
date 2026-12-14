@@ -20,5 +20,6 @@ class TicketClinico extends Model
 
     public function sucursal() { return $this->belongsTo(Sucursal::class, 'sucursal_id'); }
     public function paciente() { return $this->belongsTo(PacienteClinico::class, 'paciente_id'); }
+    public function usuario() { return $this->belongsTo(User::class, 'usuario_id'); }
     public function detalles() { return $this->hasMany(TicketClinicoDetalle::class, 'ticket_id'); }
 }

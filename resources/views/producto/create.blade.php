@@ -4,7 +4,9 @@
     <div class="row">
         <div class="col s12">
             <div class="card-content">
-                <span class="card-title">  <i class="fa-solid fa-plus left"></i>Producto | Nuevo</span>
+                <p class="grey-text text-darken-3 without-tb center card-title" id="modal-title">
+                    <i class="fa-solid fa-plus left"></i>Producto | Nuevo
+                </p>
             </div>
             <div class="card-body bg-white">
                 <form id="form" enctype="multipart/form-data">

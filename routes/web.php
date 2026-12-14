@@ -194,9 +194,14 @@ Route::get('/conceptos-pago-por-tipo/{tipo}', [App\Http\Controllers\ConceptoPago
     Route::get('/tickets-clinicos', [App\Http\Controllers\TicketClinicoController::class, 'index'])->name('tickets.index');
     Route::get('/tickets-clinicos/create', [App\Http\Controllers\TicketClinicoController::class, 'create'])->name('tickets.create');
     Route::post('/tickets-clinicos', [App\Http\Controllers\TicketClinicoController::class, 'store'])->name('tickets.store');
+    Route::get('/tickets-clinicos/{id}/pdf', [App\Http\Controllers\TicketClinicoController::class, 'pdf'])->whereNumber('id')->name('tickets.pdf');
+    Route::get('/tickets-clinicos/{id}/edit', [App\Http\Controllers\TicketClinicoController::class, 'edit'])->whereNumber('id')->name('tickets.edit');
+    Route::put('/tickets-clinicos/{id}', [App\Http\Controllers\TicketClinicoController::class, 'update'])->whereNumber('id')->name('tickets.update');
+    Route::delete('/tickets-clinicos/{id}', [App\Http\Controllers\TicketClinicoController::class, 'destroy'])->whereNumber('id')->name('tickets.destroy');
     Route::get('/tickets-clinicos/{id}', [App\Http\Controllers\TicketClinicoController::class, 'show'])->whereNumber('id')->name('tickets.show');
     Route::get('/autocomplete/pacientes-clinicos', [App\Http\Controllers\ClinicaController::class, 'autocompletePacientes'])->name('autocomplete.pacientes-clinicos');
     Route::get('/autocomplete/profesionales-clinicos', [App\Http\Controllers\ClinicaController::class, 'autocompleteProfesionales'])->name('autocomplete.profesionales-clinicos');
+    Route::get('/autocomplete/servicios-clinicos', [App\Http\Controllers\ClinicaController::class, 'autocompleteServicios'])->name('autocomplete.servicios-clinicos');
     Route::get('/citas/disponibilidad', [App\Http\Controllers\ClinicaController::class, 'disponibilidad'])->name('citas.disponibilidad');
     Route::post('/citas', [App\Http\Controllers\ClinicaController::class, 'reservar'])->name('citas.store');
     Route::patch('/citas/{id}/estado', [App\Http\Controllers\ClinicaController::class, 'estado'])->whereNumber('id')->name('citas.estado');
@@ -266,6 +271,7 @@ Route::get('/conceptos-pago-por-tipo/{tipo}', [App\Http\Controllers\ConceptoPago
     Route::get('verSeccionesSucursalPerfil/{id}', [App\Http\Controllers\PerfilsucursalController::class, 'verSeccionesSucursalPerfil'])->name('perfilsucursal.verSecciones');
     Route::get('/seccionessucursalperfil/edit/{id}', [App\Http\Controllers\PerfilsucursalController::class, 'seccionsucursalperfiledit'])->name('rel_seccionsucursalperfil.edit');
     Route::put('/seccionessucursalperfil/update/{id}', [App\Http\Controllers\PerfilsucursalController::class, 'seccionsucursalperfilupdate'])->name('rel_seccionsucursalperfil.update');
+    Route::delete('/seccionessucursalperfil/{id}', [App\Http\Controllers\PerfilsucursalController::class, 'eliminarSeccionPerfil'])->name('rel_seccionsucursalperfil.destroy');
 
 
     Route::get('permisousuario/{id}/activar', [App\Http\Controllers\PerfilsucursalController::class, 'activarPermiso'])->name('permisousuario.activar');

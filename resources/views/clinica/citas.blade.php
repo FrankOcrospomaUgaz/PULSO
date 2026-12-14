@@ -73,12 +73,13 @@
 
     <div id="clinica-nueva-cita-modal" class="modal modal-fixed-footer clinica-nueva-cita-modal">
         <div class="modal-content">
-            <div class="clinica-nueva-cita-heading">
-                <span class="clinica-cita-eyebrow">Agenda clínica</span>
-                <h4><i class="fa-solid fa-calendar-plus"></i> Nueva cita</h4>
-                <p>Selecciona paciente, profesional y servicio para revisar horarios disponibles.</p>
-            </div>
-            @include('clinica.partials.reserva-form', ['redirectUrl' => route('citas.index', ['fecha' => $date])])
+            <div class="main-body"><div class="row"><div class="col s12">
+                <div class="card-content"><p class="grey-text text-darken-3 without-tb center card-title"><i class="fa-solid fa-calendar-plus left"></i>Agenda clínica | Nueva cita</p></div>
+                <div class="card-body bg-white">
+                    <p class="grey-text">Selecciona paciente, profesional y servicio para revisar horarios disponibles.</p>
+                    @include('clinica.partials.reserva-form', ['redirectUrl' => route('citas.index', ['fecha' => $date])])
+                </div>
+            </div></div></div>
         </div>
         <div class="modal-footer">
             <button type="button" class="modal-close btn-flat">Cerrar</button>
@@ -88,11 +89,10 @@
 
     <div id="clinica-actualizar-cita-modal" class="modal modal-fixed-footer clinica-actualizar-cita-modal">
         <div class="modal-content">
-            <div class="clinica-nueva-cita-heading">
-                <span class="clinica-cita-eyebrow">Gestión de agenda</span>
-                <h4><i class="fa-solid fa-pen-to-square"></i> Actualizar cita</h4>
-                <p>Selecciona la acción y confirma los cambios de la atención.</p>
-            </div>
+            <div class="main-body"><div class="row"><div class="col s12">
+            <div class="card-content"><p class="grey-text text-darken-3 without-tb center card-title"><i class="fa-solid fa-pen-to-square left"></i>Gestión de agenda | Actualizar cita</p></div>
+            <div class="card-body bg-white">
+            <p class="grey-text">Selecciona la acción y confirma los cambios de la atención.</p>
             <div class="clinica-actualizar-cita-resumen">
                 <strong id="clinica-update-cita-paciente">Paciente</strong>
                 <span id="clinica-update-cita-detalle"></span>
@@ -100,7 +100,7 @@
             <form id="clinica-cita-update-form" class="clinica-cita-update-form" method="POST">
                 @csrf
                 @method('PATCH')
-                <div class="row">
+                <div class="row without-tb">
                     <div class="input-field col s12">
                         <select id="clinica-update-cita-estado" name="estado" class="browser-default" required>
                             <option value="">Selecciona una acción</option>
@@ -117,6 +117,8 @@
                     </div>
                 </div>
             </form>
+            </div>
+            </div></div></div>
         </div>
         <div class="modal-footer">
             <button type="button" class="modal-close btn-flat">Cancelar</button>

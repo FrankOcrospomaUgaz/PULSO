@@ -41,35 +41,39 @@ foreach ($secciones as $seccione) {
     $menuAccion = null;
     $menuDescripcion = null;
     $menuIcono = null;
+    $menuUrl = null;
+
+    // Una opción por defecto solo puede usarse si pertenece a esta sección,
+    // está autorizada para el perfil activo y tiene una ruta disponible.
+    $opcionesSeccion = RelSeccionopcionmenu::where('seccion_id', $seccione->id)
+        ->whereIn('opcionmenu_id', $opcionesPermitidasIds)
+        ->with('menuopcione')
+        ->get()
+        ->pluck('menuopcione')
+        ->filter(fn ($opcion) => $opcion && $opcion->accion && Route::has($opcion->accion . '.index'));
 
     if ($perfilId) {
         // Obtener la relación de perfil y sección para la sucursal activa
-        $relSeccionPerfil = RelSeccionsucursalperfil::where('sucursal_id', $sucursalId)->where('perfil_id', $perfilId)->where('seccion_id', $seccione->id)->first();
+        $relSeccionPerfil = RelSeccionsucursalperfil::where('sucursal_id', $sucursalId)
+            ->where('perfil_id', $perfilId)
+            ->where('seccion_id', $seccione->id)
+            ->first();
 
         if ($relSeccionPerfil) {
-            // Si la relación existe, obtener las opciones del menú y la descripción
+            // Usar la opción configurada para este perfil/sucursal solo si es válida.
             $menuOpcion = $relSeccionPerfil->menuopcione;
-            $menuAccion = $menuOpcion ? $menuOpcion->accion : null;
-            $menuDescripcion = $menuOpcion ? $menuOpcion->descripcion : null;
-            $menuIcono = $menuOpcion ? $menuOpcion->icono : null;
+            if ($menuOpcion && $opcionesSeccion->contains('id', $menuOpcion->id)) {
+                $menuAccion = $menuOpcion->accion;
+                $menuDescripcion = $menuOpcion->descripcion;
+                $menuIcono = $menuOpcion->icono;
+                $menuUrl = route($menuAccion . '.index');
+            }
         }
     }
 
-    // Si el perfil no tiene una opción predeterminada, entrar por la primera
-    // opción de este módulo que sí tenga permiso y una ruta registrada.
-    $menuUrl = null;
-    if ($menuAccion && Route::has($menuAccion . '.index')) {
-        $menuUrl = route($menuAccion . '.index');
-    } else {
-        $opcionEntrada = RelSeccionopcionmenu::where('seccion_id', $seccione->id)
-            ->whereIn('opcionmenu_id', $opcionesPermitidasIds)
-            ->with('menuopcione')
-            ->get()
-            ->pluck('menuopcione')
-            ->filter(fn ($opcion) => $opcion && $opcion->accion && Route::has($opcion->accion . '.index'))
-            ->sortBy('orden')
-            ->first();
-
+    // Sin una opción predeterminada válida, usar la primera opción permitida.
+    if (!$menuUrl) {
+        $opcionEntrada = $opcionesSeccion->sortBy('orden')->first();
         if ($opcionEntrada) {
             $menuAccion = $opcionEntrada->accion;
             $menuDescripcion = $opcionEntrada->descripcion;

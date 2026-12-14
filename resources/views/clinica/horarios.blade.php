@@ -130,9 +130,11 @@
             @csrf
             <input type="hidden" name="_method" id="horario-http-method" value="POST">
             <div class="modal-content">
-                <h4 id="horario-modal-title"><i class="fa-regular fa-clock"></i> Nuevo horario</h4>
+                <div class="main-body"><div class="row"><div class="col s12">
+                <div class="card-content"><p class="grey-text text-darken-3 without-tb center card-title" id="horario-modal-title"><i class="fa-regular fa-clock left"></i>Horarios | Nuevo</p></div>
+                <div class="card-body bg-white">
                 <p class="grey-text">Asigna un día y un rango horario a un profesional.</p>
-                <div class="row">
+                <div class="row without-tb" id="modal-form">
                     <div class="input-field col s12 m6 clinica-selection-field">
                         <input type="text" id="horario_profesional_autocomplete" class="autocomplete clinica-autocomplete" data-autocomplete-url="{{ route('autocomplete.profesionales-clinicos') }}" data-id-target="#horario_profesional_id" placeholder="Buscar profesional por nombre o especialidad" autocomplete="off">
                         <input type="hidden" id="horario_profesional_id" name="profesional_id" required>
@@ -149,6 +151,8 @@
                     <div class="input-field col s12 m6"><select id="horario_activo" name="activo"><option value="1" selected>Activo</option><option value="0">Inactivo</option></select><label for="horario_activo">Estado</label></div>
                 </div>
                 <div id="horario-form-error" class="red-text" role="alert" style="display:none"></div>
+                </div>
+                </div></div></div>
             </div>
             <div class="modal-footer"><button type="button" class="modal-close btn-flat">Cancelar</button><button type="submit" class="btn waves-effect waves-light"><i class="fa-solid fa-floppy-disk left"></i>Guardar horario</button></div>
         </form>

@@ -1,4 +1,4 @@
-<form id="cita-reserva-form" method="POST" action="{{ route('citas.store') }}" class="row form-reserva-clinica" data-availability-url="{{ route('citas.disponibilidad') }}" @isset($redirectUrl) data-redirect-url="{{ $redirectUrl }}" @endisset>
+<form id="cita-reserva-form" method="POST" action="{{ route('citas.store') }}" class="row without-tb form-reserva-clinica" data-availability-url="{{ route('citas.disponibilidad') }}" @isset($redirectUrl) data-redirect-url="{{ $redirectUrl }}" @endisset>
     @csrf
     <div class="input-field col s12 m6 clinica-selection-field">
         <input type="text" id="paciente_autocomplete" class="autocomplete clinica-autocomplete" data-autocomplete-url="{{ route('autocomplete.pacientes-clinicos') }}" data-id-target="#paciente_id" placeholder="Buscar paciente por nombre o documento" autocomplete="off">

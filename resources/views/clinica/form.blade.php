@@ -2,7 +2,7 @@
     <div class="main-body clinica-crud-page">
         <div class="row" style="margin-top:0">
             <div class="col s12">
-                <div class="card-content"><p class="card-title clinica-form-title" id="modal-title"><i class="fa-solid {{ $editing ? 'fa-pen-to-square' : 'fa-plus' }}"></i>{{ $editing ? 'Editar' : 'Nuevo' }} {{ strtolower($title) }}</p></div>
+                <div class="card-content"><p class="grey-text text-darken-3 without-tb center card-title clinica-form-title" id="modal-title"><i class="fa-solid {{ $editing ? 'fa-pen-to-square' : 'fa-plus' }}"></i>{{ $editing ? 'Editar' : 'Nuevo' }} {{ strtolower($title) }}</p></div>
                 <div class="card-body bg-white">
 
                         @if($errors->any())
@@ -14,6 +14,7 @@
                             @if(!empty($seleccionarEnCita))<input type="hidden" name="seleccionar_en_cita" value="1">@endif
                             @csrf @if($editing) @method('PUT') @endif
 
+                            <div class="row without-tb" id="modal-form">
                             @if($type==='servicios-clinicos')
                                 <div class="row">
                                     <div class="input-field col s12 m6"><input id="nombre" name="nombre" required maxlength="150" value="{{ old('nombre',$row->nombre??'') }}"><label for="nombre" class="{{ old('nombre',$row->nombre??'') ? 'active' : '' }}">Nombre del servicio</label>@error('nombre')<small class="red-text">{{ $message }}</small>@enderror</div>
@@ -59,6 +60,7 @@
                                     <div class="input-field col s12" style="margin-top:24px"><textarea id="observaciones" name="observaciones" class="materialize-textarea">{{ old('observaciones',$row->observaciones??'') }}</textarea><label for="observaciones" class="{{ old('observaciones',$row->observaciones??'') ? 'active' : '' }}">Observaciones</label>@error('observaciones')<small class="red-text">{{ $message }}</small>@enderror</div>
                                 </div>
                             @endif
+                            </div>
 
                             <div class="mt20 mt-2"><div class="modal-footer">
                                 <button type="submit" class="btn waves-effect waves-light"><i class="fa-solid fa-floppy-disk left"></i>{{ $editing ? 'Guardar cambios' : 'Guardar' }}</button>

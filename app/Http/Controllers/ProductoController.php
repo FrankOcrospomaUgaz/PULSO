@@ -238,7 +238,7 @@ class ProductoController extends Controller
             $relProductoSucursal->igv_id = $igvObjeto?->id;
             $relProductoSucursal->situacion = 'A';
 
-            $relProductoSucursal->venta_unitaria = $request->input('venta_unitaria', 'N');
+            $relProductoSucursal->venta_unitaria = 'S';
             $relProductoSucursal->proveedor_id = $request->input('proveedor_id');
             $relProductoSucursal->save();
 
@@ -412,7 +412,7 @@ class ProductoController extends Controller
             $relProductoSucursal->igv_id = $igvObjeto?->id;
             $relProductoSucursal->situacion = 'A';
 
-            $relProductoSucursal->venta_unitaria = $request->input('venta_unitaria', 'N');
+            $relProductoSucursal->venta_unitaria = 'S';
             $relProductoSucursal->proveedor_id = $request->input('proveedor_id');
             $relProductoSucursal->save();
 

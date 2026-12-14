@@ -482,7 +482,7 @@ public function index(Request $request)
                     'personamaestro' => $personamaestro
                 ]);
             } elseif ($accion == 'CLINICA') {
-                if ($request->boolean('seleccionar_en_cita')) {
+                if ($request->boolean('seleccionar_en_cita') || $request->boolean('seleccionar_en_ticket')) {
                     $paciente = PacienteClinico::where('persona_id', $persona->id)->firstOrFail();
                     return response()->json([
                         'success' => true,

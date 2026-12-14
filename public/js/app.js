@@ -6848,8 +6848,17 @@ function enviarFormularioAjax(event) {
     // Obtener los datos del formulario
     let formData = new FormData(event.target);
 
-    // Obtener la URL dinámica desde el campo oculto
-    let url = document.getElementById('form-action-url').value;
+    // Priorizar la URL del formulario para que los CRUD abiertos en un modal
+    // reutilicen este flujo sin depender de un ID global fuera de su alcance.
+    const actionField = event.target.querySelector('#form-action-url')
+        || document.getElementById('form-action-url');
+    const url = event.target.getAttribute('action') || actionField?.value;
+    if (!url) {
+        event.target.dataset.ajaxSubmitting = '0';
+        ocultarPantallaDeCarga();
+        M.toast({ html: 'No se encontró la dirección para guardar el formulario.', classes: 'red darken-1 rounded' });
+        return;
+    }
 
     fetch(url, {
         method: 'POST',
@@ -6875,6 +6884,25 @@ function enviarFormularioAjax(event) {
             if (data.success) {
                 mostrarMensajeExito(data.message || 'Operación exitosa');
 
+                const selectionTarget = event.target.dataset.clinicaTargetInput;
+                const selectionItem = data.selection_item;
+                const returnHtml = event.target.dataset.clinicaReturnHtml;
+                if (selectionItem && data.selection_type && selectionTarget && returnHtml) {
+                    const modalBody = document.getElementById('modal-body-content');
+                    if (modalBody) {
+                        modalBody.innerHTML = returnHtml;
+                        const ticketForm = modalBody.querySelector('#ticket-form');
+                        if (ticketForm) delete ticketForm.dataset.initialized;
+                        M.AutoInit(modalBody);
+                        M.updateTextFields();
+                        inicializarAutocompletesClinicos(modalBody);
+                        inicializarFormularioTicketClinico(modalBody);
+                        actualizarSeleccionAutocompleteClinico(selectionTarget, selectionItem);
+                        ocultarPantallaDeCarga();
+                        return;
+                    }
+                }
+
                 var openModal = M.Modal.getInstance(document.querySelector('.modal'));
                 if (openModal) {
                     openModal.close();
@@ -6886,8 +6914,8 @@ function enviarFormularioAjax(event) {
                     window.open(data.pdf_url, '_blank');
                 }
 
-                if (data.selection_item && data.selection_type && event.target.dataset.clinicaTargetInput) {
-                    actualizarSeleccionAutocompleteClinico(event.target.dataset.clinicaTargetInput, data.selection_item);
+                if (selectionItem && data.selection_type && selectionTarget) {
+                    actualizarSeleccionAutocompleteClinico(selectionTarget, selectionItem);
                     event.target.dataset.clinicaTargetInput = '';
                     return;
                 }
@@ -6935,7 +6963,8 @@ function enviarFormularioAjax(event) {
                         let errorMessage = error.validationErrors[field][0];
 
                         // Buscar el helper text asociado al campo
-                        let helperText = input.closest('.input-field').querySelector('.helper-text');
+                        let inputField = input.closest('.input-field');
+                        let helperText = inputField?.querySelector('.helper-text');
                         if (helperText) {
                             // Asignar el mensaje de error al helper text
                             helperText.innerHTML = `<strong>${errorMessage}</strong>`;
@@ -6945,7 +6974,7 @@ function enviarFormularioAjax(event) {
                             const newHelper = document.createElement('span');
                             newHelper.classList.add('helper-text', 'red-text');
                             newHelper.innerHTML = `<strong>${errorMessage}</strong>`;
-                            input.closest('.input-field').appendChild(newHelper);
+                            (inputField || input.parentElement)?.appendChild(newHelper);
                         }
                     }
                 }
@@ -8094,6 +8123,11 @@ function buildAutocompleteMap(items) {
 }
 
 function updateAutocompleteData(element, items) {
+    // Requests can finish after a dynamic row/modal has been removed. Materialize
+    // keeps an instance for that detached input, but its dropdown is already gone;
+    // calling open() in that state throws while assigning dropdown.tabIndex.
+    if (!element || !element.isConnected) return;
+
     const payload = buildAutocompleteMap(items);
     element._autocompleteItems = payload.map;
 
@@ -8102,6 +8136,48 @@ function updateAutocompleteData(element, items) {
         return;
     }
 
+    const sizeProfessionalDropdown = () => {
+        if (!element.hasAttribute('data-professional-autocomplete') || !instance.container || !element.isConnected) return;
+        const menu = instance.container;
+        const availableWidth = Math.max(240, window.innerWidth - 24);
+        const inputWidth = element.getBoundingClientRect().width;
+        const firstLabel = menu.querySelector('li > span');
+        const labelStyle = firstLabel ? getComputedStyle(firstLabel) : null;
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        let contentWidth = inputWidth;
+        if (context && labelStyle) {
+            context.font = labelStyle.font || `${labelStyle.fontWeight} ${labelStyle.fontSize} ${labelStyle.fontFamily}`;
+            const horizontalPadding = (parseFloat(labelStyle.paddingLeft) || 16) + (parseFloat(labelStyle.paddingRight) || 16);
+            contentWidth = Math.max(...Array.from(menu.querySelectorAll('li'), option =>
+                context.measureText(option.textContent.trim()).width + horizontalPadding + 8
+            ));
+        }
+        const menuWidth = Math.min(availableWidth, Math.max(inputWidth, Math.ceil(contentWidth)));
+
+        // Materialize's Autocomplete stores the visible UL in `container` and
+        // constrains it to the input by default. Disable that behavior and widen
+        // this actual menu so the professional label never creates a scroll bar.
+        if (instance.dropdown) instance.dropdown.options.constrainWidth = false;
+        menu.style.setProperty('width', `${menuWidth}px`, 'important');
+        menu.style.setProperty('min-width', `${Math.min(inputWidth, availableWidth)}px`, 'important');
+        menu.style.setProperty('max-width', `${availableWidth}px`, 'important');
+        menu.style.setProperty('height', 'auto', 'important');
+        menu.style.setProperty('min-height', '0', 'important');
+        menu.style.setProperty('max-height', 'min(320px, 60vh)', 'important');
+        menu.style.setProperty('overflow-x', 'hidden', 'important');
+        menu.style.setProperty('overflow-y', 'auto', 'important');
+        menu.style.setProperty('white-space', 'normal', 'important');
+        menu.querySelectorAll('li, li > span, li > span span').forEach(option => {
+            option.style.setProperty('box-sizing', 'border-box', 'important');
+            option.style.setProperty('width', '100%', 'important');
+            option.style.setProperty('max-width', '100%', 'important');
+            option.style.setProperty('white-space', 'normal', 'important');
+            option.style.setProperty('overflow-wrap', 'anywhere', 'important');
+            option.style.setProperty('word-break', 'normal', 'important');
+        });
+    };
+
     if (typeof instance.updateData === 'function') {
         instance.updateData(payload.data);
     } else {
@@ -8109,7 +8185,15 @@ function updateAutocompleteData(element, items) {
     }
 
     if (Object.keys(payload.data).length > 0) {
+        if (element.hasAttribute('data-professional-autocomplete') && instance.dropdown) {
+            instance.dropdown.options.constrainWidth = false;
+        }
         instance.open();
+        if (element.hasAttribute('data-professional-autocomplete')) {
+            sizeProfessionalDropdown();
+            requestAnimationFrame(sizeProfessionalDropdown);
+            setTimeout(sizeProfessionalDropdown, 40);
+        }
     } else if (typeof instance.close === 'function') {
         instance.close();
     }
@@ -8325,11 +8409,17 @@ function inicializarFormularioTicketClinico(contenedor = document) {
     if (!form || form.dataset.initialized === '1') return;
 
     const rows = form.querySelector('#ticket-details');
-    const addButton = form.querySelector('#ticket-add-detail');
-    const splitToggle = form.querySelector('#ticket-split');
+    const serviceAutocomplete = form.querySelector('#ticket-service-autocomplete');
+    const ticketDiscountType = form.querySelector('#ticket-descuento-tipo');
+    const patientId = form.querySelector('#ticket-paciente-id');
+    const submitButton = form.querySelector('[type="submit"]');
     const totalOutput = form.querySelector('#ticket-total');
-    const errorsOutput = form.querySelector('#ticket-errors');
-    if (!rows || !addButton || !splitToggle || !totalOutput) return;
+    if (!rows || !serviceAutocomplete || !totalOutput) return;
+
+    if (patientId && submitButton && form.dataset.hasPatients === '0') {
+        submitButton.disabled = !patientId.value;
+        patientId.addEventListener('change', () => { submitButton.disabled = !patientId.value; });
+    }
 
     let services = [];
     let professionals = [];
@@ -8340,6 +8430,9 @@ function inicializarFormularioTicketClinico(contenedor = document) {
         oldDetails = JSON.parse(form.dataset.oldDetails || '[]');
     } catch (error) {
         console.error('No se pudieron leer las opciones del ticket clínico.', error);
+    }
+    if (ticketDiscountType && oldDetails.length) {
+        ticketDiscountType.value = oldDetails[0].descuento_tipo === 'MONTO' ? 'MONTO' : 'PORCENTAJE';
     }
 
     form.dataset.initialized = '1';
@@ -8368,10 +8461,7 @@ function inicializarFormularioTicketClinico(contenedor = document) {
 
             const hospital = row.querySelector('[data-field="participacion_hospital"]');
             const professional = row.querySelector('[data-field="participacion_profesional"]');
-            if (!splitToggle.checked) {
-                hospital.value = subtotal.toFixed(2);
-                professional.value = '0.00';
-            } else if (changedField === row.querySelector('[data-field="participacion_profesional"]')) {
+            if (changedField === row.querySelector('[data-field="participacion_profesional"]')) {
                 hospital.value = (subtotal - (Number(professional.value) || 0)).toFixed(2);
             } else if (changedField === hospital) {
                 professional.value = (subtotal - (Number(hospital.value) || 0)).toFixed(2);
@@ -8382,93 +8472,94 @@ function inicializarFormularioTicketClinico(contenedor = document) {
             }
         });
         totalOutput.textContent = money(total);
-        form.querySelectorAll('.ticket-split-column').forEach(cell => cell.classList.toggle('is-visible', splitToggle.checked));
-        rows.querySelectorAll('.ticket-split-cell').forEach(cell => { cell.hidden = !splitToggle.checked; });
+        form.querySelectorAll('.ticket-split-column').forEach(cell => cell.classList.add('is-visible'));
+        rows.querySelectorAll('.ticket-split-cell').forEach(cell => { cell.hidden = false; });
     };
 
     const addRow = (detail = {}) => {
+        const service = services.find(item => String(item.id) === String(detail.servicio_id || ''));
+        if (!service) return;
+        const serviceAlreadyAdded = Array.from(rows.querySelectorAll('[data-field="servicio_id"]'))
+            .some(input => String(input.value) === String(service.id));
+        if (serviceAlreadyAdded) return;
         const rowIndex = rows.querySelectorAll('tr').length;
-        const serviceOptions = services.map(service => `<option value="${escapeHtml(service.id)}" ${String(service.id) === String(detail.servicio_id || '') ? 'selected' : ''}>${escapeHtml(service.name)}</option>`).join('');
-        const specialty = services.find(service => String(service.id) === String(detail.servicio_id || ''))?.specialty || '';
+        const specialty = service.specialty || '';
         const proOptions = professionals.filter(person => !specialty || normalize(person.specialty) === normalize(specialty));
-        const professionalOptions = proOptions.map(person => `<option value="${escapeHtml(person.id)}" ${String(person.id) === String(detail.profesional_id || '') ? 'selected' : ''}>${escapeHtml(person.name)}</option>`).join('');
         const input = (field, value, type = 'number', extra = '') => `<input type="${type}" data-field="${field}" name="detalles[${rowIndex}][${field}]" value="${escapeHtml(value)}" ${extra}>`;
-        const serviceSelect = `<select data-field="servicio_id" name="detalles[${rowIndex}][servicio_id]"><option value="">Selecciona</option>${serviceOptions}</select>`;
-        const professionalSelect = `<select data-field="profesional_id" name="detalles[${rowIndex}][profesional_id]"><option value="">Selecciona</option>${professionalOptions}</select>`;
-        const discountType = `<select data-field="descuento_tipo" name="detalles[${rowIndex}][descuento_tipo]"><option value="PORCENTAJE" ${detail.descuento_tipo !== 'MONTO' ? 'selected' : ''}>%</option><option value="MONTO" ${detail.descuento_tipo === 'MONTO' ? 'selected' : ''}>S/</option></select>`;
+        const serviceCell = `<span>${escapeHtml(service.name)}</span><input type="hidden" data-field="servicio_id" name="detalles[${rowIndex}][servicio_id]" value="${escapeHtml(service.id)}">`;
+        const selectedProfessional = proOptions.find(person => String(person.id) === String(detail.profesional_id || ''));
+        // IDs must remain unique even when a row is removed and a new one is added
+        // at the same position. Materialize uses the input ID for its dropdown ID.
+        const autocompleteSuffix = `${rowIndex}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const professionalInputId = `ticket-professional-autocomplete-${autocompleteSuffix}`;
+        const professionalIdInputId = `ticket-professional-id-${autocompleteSuffix}`;
+        const professionalLabel = selectedProfessional ? `${selectedProfessional.name}${selectedProfessional.specialty ? ` · ${selectedProfessional.specialty}` : ''}` : '';
+        // Materialize's Autocomplete requires an .input-field container to own
+        // its dropdown. Keep it marginless so the table row retains its layout.
+        const professionalField = `<div class="input-field" style="margin:0"><input type="text" id="${professionalInputId}" class="autocomplete" data-professional-autocomplete data-autocomplete-url="/autocomplete/profesionales-clinicos" data-id-target="#${professionalIdInputId}" autocomplete="off" value="${escapeHtml(professionalLabel)}"><input type="hidden" id="${professionalIdInputId}" data-field="profesional_id" name="detalles[${rowIndex}][profesional_id]" value="${escapeHtml(selectedProfessional?.id || '')}"></div>`;
+        const discountType = `<input type="hidden" data-field="descuento_tipo" name="detalles[${rowIndex}][descuento_tipo]" value="${escapeHtml(ticketDiscountType?.value || detail.descuento_tipo || 'PORCENTAJE')}">`;
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${serviceSelect}</td><td>${professionalSelect}</td><td>${input('descripcion', detail.descripcion || '', 'text', 'maxlength="255" required')}</td><td>${input('cantidad', detail.cantidad || '1', 'number', 'min="0.01" step="0.01" required')}</td><td>${input('precio', detail.precio || '0', 'number', 'min="0" step="0.01" required')}</td><td>${discountType}</td><td>${input('descuento', detail.descuento || '0', 'number', 'min="0" step="0.01"')}</td><td class="ticket-split-cell">${input('participacion_hospital', detail.participacion_hospital || '0', 'number', 'min="0" step="0.01"')}</td><td class="ticket-split-cell">${input('participacion_profesional', detail.participacion_profesional || '0', 'number', 'min="0" step="0.01"')}</td><td data-field="subtotal">S/ 0.00</td><td><button type="button" class="btn-flat red-text ticket-remove-detail" aria-label="Eliminar detalle"><i class="fa-solid fa-trash"></i></button></td>`;
+        tr.innerHTML = `<td>${serviceCell}</td><td>${professionalField}</td><td hidden>${input('descripcion', detail.descripcion || service.description || service.name || '', 'text', 'maxlength="255" required')}</td><td width="70">${input('cantidad', detail.cantidad || '1', 'number', 'min="0.01" step="0.01" required')}</td><td width="115">${input('precio', detail.precio ?? Number(service.price || 0).toFixed(2), 'number', 'min="0" step="0.01" required')}</td><td width="78">${discountType}${input('descuento', detail.descuento || '0', 'number', 'min="0" step="0.01"')}</td><td class="ticket-split-cell" width="115">${input('participacion_hospital', detail.participacion_hospital || '0', 'number', 'min="0" step="0.01"')}</td><td class="ticket-split-cell" width="125">${input('participacion_profesional', detail.participacion_profesional || '0', 'number', 'min="0" step="0.01"')}</td><td data-field="subtotal" width="125">S/ 0.00</td><td width="55"><button type="button" class="btn-flat red-text ticket-remove-detail" aria-label="Eliminar detalle"><i class="fa-solid fa-trash"></i></button></td>`;
         rows.appendChild(tr);
         tr.querySelectorAll('select').forEach(initializeSelect);
-        tr.querySelector('[data-field="servicio_id"]').addEventListener('change', event => {
-            const service = services.find(item => String(item.id) === event.target.value);
-            const desc = tr.querySelector('[data-field="descripcion"]');
-            const price = tr.querySelector('[data-field="precio"]');
-            if (service) {
-                desc.value = service.description || service.name || '';
-                price.value = Number(service.price || 0).toFixed(2);
-                const allowedProfessionals = professionals.filter(person => normalize(person.specialty) === normalize(service.specialty));
-                const profSelect = tr.querySelector('[data-field="profesional_id"]');
-                const previousProfessional = profSelect.value;
-                const professionalInstance = M.FormSelect.getInstance(profSelect);
-                if (professionalInstance) professionalInstance.destroy();
-                profSelect.innerHTML = '<option value="">Selecciona</option>' + allowedProfessionals.map(person => `<option value="${escapeHtml(person.id)}">${escapeHtml(person.name)}</option>`).join('');
-                profSelect.value = allowedProfessionals.some(person => String(person.id) === previousProfessional) ? previousProfessional : '';
-                initializeSelect(profSelect);
-            }
-            updateTotal(price);
+        const professionalAutocomplete = tr.querySelector('[data-professional-autocomplete]');
+        const professionalId = tr.querySelector('[data-field="profesional_id"]');
+        setupRemoteAutocomplete($(professionalAutocomplete), {
+            url: professionalAutocomplete.dataset.autocompleteUrl,
+            minLength: 1,
+            limit: 10000,
+            showAllOnFocus: true,
+            extraParams: specialty ? { especialidad: specialty } : {},
+            onSelect: item => {
+                const person = proOptions.find(option => String(option.id) === String(item.id));
+                if (!person) return;
+                professionalId.value = person.id;
+                professionalAutocomplete.value = item.label || professionalLabel;
+                M.Autocomplete.getInstance(professionalAutocomplete)?.close();
+            },
+        });
+        professionalAutocomplete.addEventListener('input', () => {
+            if (professionalAutocomplete.value.trim() !== professionalLabel) professionalId.value = '';
         });
         tr.addEventListener('input', event => updateTotal(event.target));
         tr.addEventListener('change', event => updateTotal(event.target));
         updateTotal();
     };
 
-    addButton.addEventListener('click', () => addRow());
-    splitToggle.addEventListener('change', updateTotal);
+    setupRemoteAutocomplete($(serviceAutocomplete), {
+        url: serviceAutocomplete.dataset.autocompleteUrl,
+        minLength: 1,
+        limit: 10000,
+        showAllOnFocus: true,
+        onSelect: item => {
+            const service = services.find(option => String(option.id) === String(item.id));
+            if (!service) return;
+            addRow({ servicio_id: service.id });
+            serviceAutocomplete.value = '';
+            M.Autocomplete.getInstance(serviceAutocomplete)?.close();
+            serviceAutocomplete.focus();
+        },
+    });
+    ticketDiscountType?.addEventListener('change', () => {
+        const discountTypeFields = rows.querySelectorAll('[data-field="descuento_tipo"]');
+        discountTypeFields.forEach(field => { field.value = ticketDiscountType.value; });
+        updateTotal(discountTypeFields[discountTypeFields.length - 1] || null);
+    });
     rows.addEventListener('click', event => {
         const removeButton = event.target.closest('.ticket-remove-detail');
         if (!removeButton) return;
-        removeButton.closest('tr').remove();
-        if (!rows.querySelector('tr')) addRow();
+        const row = removeButton.closest('tr');
+        row.querySelectorAll('[data-professional-autocomplete]').forEach(input => {
+            input._autocompleteAbort?.abort();
+            M.Autocomplete.getInstance(input)?.destroy();
+        });
+        row.remove();
         updateTotal();
     });
-    (oldDetails.length ? oldDetails : [{}]).forEach(detail => addRow(detail));
+    oldDetails.forEach(detail => addRow(detail));
     const detailTableWrap = rows.closest('.ticket-detail-table-wrap');
     if (detailTableWrap) detailTableWrap.scrollLeft = 0;
 
-    form.addEventListener('submit', async event => {
-        event.preventDefault();
-        if (!form.reportValidity()) return;
-        const submitButton = form.querySelector('[type="submit"]') || form.ownerDocument.querySelector(`[form="${form.id}"][type="submit"]`);
-        submitButton.disabled = true;
-        errorsOutput.hidden = true;
-        errorsOutput.textContent = '';
-        try {
-            const response = await fetch(form.action, {
-                method: 'POST',
-                body: new FormData(form),
-                headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
-            });
-            const payload = await response.json();
-            if (!response.ok) {
-                const messages = Object.values(payload.errors || {}).flat();
-                throw new Error(messages.join(' ') || payload.message || 'No se pudo registrar el ticket.');
-            }
-            M.Modal.getInstance(document.getElementById('modal'))?.close();
-            await cargarContenidoDinamicamente(payload.redirect_url);
-            const title = `Ticket ${payload.ticket_number}`;
-            breadcrumbStack = breadcrumbStack.filter(item => item.title !== 'Nuevo ticket' && !/^Ticket \d+$/.test(item.title));
-            breadcrumbStack.push({ title, url: payload.redirect_url, icono: 'fa-solid fa-ticket' });
-            actualizarCabecera('fa-solid fa-ticket', title, payload.redirect_url);
-            M.toast({ html: payload.message || 'Ticket registrado correctamente.', classes: 'green darken-1 rounded' });
-        } catch (error) {
-            errorsOutput.textContent = error.message;
-            errorsOutput.hidden = false;
-            errorsOutput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        } finally {
-            if (form.isConnected) submitButton.disabled = false;
-        }
-    });
 }
 
 function inicializarFormularioCitaClinica(contenedor = document) {
@@ -9458,6 +9549,42 @@ function inicializarModal() {
         const clinicaQuickAddTarget = this.classList.contains('btn-agregar-clinico')
             ? this.dataset.targetInput
             : null;
+        let ticketReturnHtml = '';
+        const ticketFormBeforeQuickAdd = document.querySelector('#ticket-form');
+        const modalBodyBeforeQuickAdd = document.getElementById('modal-body-content');
+        if (ticketFormBeforeQuickAdd && modalBodyBeforeQuickAdd) {
+            const snapshot = modalBodyBeforeQuickAdd.cloneNode(true);
+            const liveFields = modalBodyBeforeQuickAdd.querySelectorAll('input, textarea, select');
+            const savedFields = snapshot.querySelectorAll('input, textarea, select');
+            liveFields.forEach((field, index) => {
+                const saved = savedFields[index];
+                if (!saved) return;
+                if (field instanceof HTMLInputElement) {
+                    saved.setAttribute('value', field.value);
+                    if (field.checked) saved.setAttribute('checked', 'checked');
+                    else saved.removeAttribute('checked');
+                } else if (field instanceof HTMLTextAreaElement) {
+                    saved.textContent = field.value;
+                } else if (field instanceof HTMLSelectElement) {
+                    Array.from(saved.options).forEach((option, optionIndex) => {
+                        if (field.options[optionIndex]?.selected) option.setAttribute('selected', 'selected');
+                        else option.removeAttribute('selected');
+                    });
+                }
+            });
+            const savedTicketForm = snapshot.querySelector('#ticket-form');
+            if (savedTicketForm) {
+                savedTicketForm.removeAttribute('data-initialized');
+                const detailRows = Array.from(ticketFormBeforeQuickAdd.querySelectorAll('#ticket-details tr'));
+                const savedDetails = detailRows.map(row => Object.fromEntries(
+                    Array.from(row.querySelectorAll('[data-field]')).map(field => [field.dataset.field, field.value])
+                ));
+                savedTicketForm.setAttribute('data-old-details', JSON.stringify(savedDetails));
+                const savedRows = savedTicketForm.querySelector('#ticket-details');
+                if (savedRows) savedRows.innerHTML = '';
+            }
+            ticketReturnHtml = snapshot.innerHTML;
+        }
         mostrarPantallaDeCarga();
 
         const url = $(this).attr('href');
@@ -9517,11 +9644,15 @@ function inicializarModal() {
                     document.getElementById('opciones').value = JSON.stringify(chipValues);
                 }
 
-                const form = document.getElementById('form');
+                const form = document.getElementById('form') || document.querySelector('form[data-crud-ajax]');
                 if (form && clinicaQuickAddTarget) {
                     form.dataset.clinicaTargetInput = clinicaQuickAddTarget;
+                    if (ticketReturnHtml) form.dataset.clinicaReturnHtml = ticketReturnHtml;
                 }
-                form?.addEventListener('submit', enviarFormularioAjax);
+                if (form && form.dataset.ajaxHandlerAttached !== '1') {
+                    form.addEventListener('submit', enviarFormularioAjax);
+                    form.dataset.ajaxHandlerAttached = '1';
+                }
 
                 inicializarFormularioTransferenciaProductos();
 

@@ -11,6 +11,7 @@ use App\Models\Perfile;
 use App\Models\Permisousuario;
 use App\Models\RelOperacionsucursalperfil;
 use App\Models\RelSeccionsucursalperfil;
+use App\Models\RelSeccionopcionmenu;
 use App\Models\Sucursal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -109,24 +110,51 @@ class PerfilsucursalController extends Controller
 
     public function seccionsucursalperfiledit($id)
     {
-        $relseccionsucursalperfil = RelSeccionsucursalperfil::find($id);
-        $opciones = Menuopcione::where('estado', true)->get();
+        $relseccionsucursalperfil = RelSeccionsucursalperfil::findOrFail($id);
+        $opcionesPermitidasIds = Permisousuario::where('sucursal_id', $relseccionsucursalperfil->sucursal_id)
+            ->where('perfil_id', $relseccionsucursalperfil->perfil_id)
+            ->where('situacion', true)
+            ->pluck('menuopcion_id');
+        $opcionesIds = RelSeccionopcionmenu::where('seccion_id', $relseccionsucursalperfil->seccion_id)
+            ->whereIn('opcionmenu_id', $opcionesPermitidasIds)
+            ->pluck('opcionmenu_id');
+        $opciones = Menuopcione::where('estado', true)
+            ->whereIn('id', $opcionesIds)
+            ->with('tipoopcione')
+            ->orderBy('orden')
+            ->get();
 
         return view('perfilsucursal.editseccion', compact('relseccionsucursalperfil', 'opciones'));
     }
 
     public function seccionsucursalperfilupdate(Request $request, $id)
     {
-        // Validar los datos del formulario
-        $request->validate([
-            'opcion_id' => 'nullable|exists:menuopciones,id',
-        ]);
+        $relseccionsucursalperfil = RelSeccionsucursalperfil::findOrFail($id);
+        $request->validate(['opcion_id' => 'nullable|integer']);
+
+        // Evitar guardar como predeterminada una opción que no pertenece
+        // a la sección configurada en esta relación perfil/sucursal.
+        if ($request->filled('opcion_id')) {
+            $opcionValida = RelSeccionopcionmenu::where('seccion_id', $relseccionsucursalperfil->seccion_id)
+                ->where('opcionmenu_id', $request->input('opcion_id'))
+                ->whereIn('opcionmenu_id', Permisousuario::where('sucursal_id', $relseccionsucursalperfil->sucursal_id)
+                    ->where('perfil_id', $relseccionsucursalperfil->perfil_id)
+                    ->where('situacion', true)
+                    ->select('menuopcion_id'))
+                ->whereHas('menuopcione', fn ($query) => $query->where('estado', true))
+                ->exists();
+
+            if (!$opcionValida) {
+                return response()->json([
+                    'success' => false,
+                    'errors' => 'La opción seleccionada no pertenece a esta sección.',
+                ], 422);
+            }
+        }
 
         DB::beginTransaction();
         try {
             // Encontrar la instancia de RelSeccionsucursalperfil
-            $relseccionsucursalperfil = RelSeccionsucursalperfil::findOrFail($id);
-
             // Actualizar el campo menuopcionesdefecto_id
             $relseccionsucursalperfil->menuopcionesdefecto_id = $request->opcion_id ? $request->opcion_id : null;
 
@@ -149,6 +177,31 @@ class PerfilsucursalController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             return redirect()->back()->withErrors(['error' => 'Hubo un problema al actualizar la sección. Por favor, inténtalo de nuevo.']);
+        }
+    }
+
+    public function eliminarSeccionPerfil($id)
+    {
+        try {
+            $relacion = RelSeccionsucursalperfil::findOrFail($id);
+            $perfilsucursal = Perfilsucursal::where('perfil_id', $relacion->perfil_id)
+                ->where('sucursal_id', $relacion->sucursal_id)
+                ->first();
+
+            $relacion->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Sección quitada del perfil correctamente.',
+                'redirect_url' => $perfilsucursal
+                    ? route('perfilsucursal.verSecciones', $perfilsucursal->id)
+                    : route('perfilsucursal.index'),
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No se pudo quitar la sección del perfil.',
+            ], 500);
         }
     }
 
