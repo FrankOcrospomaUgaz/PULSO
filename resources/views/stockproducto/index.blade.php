@@ -142,7 +142,7 @@
                                         <th>P. venta</th>
                                         <th>Moneda</th>
                                         <th>Abreviatura</th>
-                                        <th>Marca</th>
+                                        <th>Laboratorio</th>
                                         <th>Peso</th>
                                         <th>Medida peso</th>
                                         <th>F. venc.</th>

@@ -90,6 +90,7 @@ Route::resource('tipoambiente', App\Http\Controllers\TipoambienteController::cla
     Route::get('kardex/exportar/csv', [App\Http\Controllers\KardexController::class, 'exportarCsv'])->name('kardex.exportarCsv');
     Route::resource('facturador', App\Http\Controllers\FacturadorController::class);
     Route::resource('persona', App\Http\Controllers\PersonaController::class);
+    Route::get('proveedor', [App\Http\Controllers\PersonaController::class, 'index'])->name('proveedor.index');
     Route::resource('rel_turnocaja', App\Http\Controllers\RelTurnocajaController::class);
     Route::resource('solicitud', App\Http\Controllers\SolicitudController::class);
     Route::resource('encuesta', App\Http\Controllers\EncuestumController::class);
@@ -200,6 +201,7 @@ Route::get('/conceptos-pago-por-tipo/{tipo}', [App\Http\Controllers\ConceptoPago
     Route::delete('/tickets-clinicos/{id}', [App\Http\Controllers\TicketClinicoController::class, 'destroy'])->whereNumber('id')->name('tickets.destroy');
     Route::get('/tickets-clinicos/{id}', [App\Http\Controllers\TicketClinicoController::class, 'show'])->whereNumber('id')->name('tickets.show');
     Route::get('/autocomplete/pacientes-clinicos', [App\Http\Controllers\ClinicaController::class, 'autocompletePacientes'])->name('autocomplete.pacientes-clinicos');
+    Route::get('/autocomplete/proveedores', [App\Http\Controllers\PersonaController::class, 'autocompleteProveedores'])->name('autocomplete.proveedores');
     Route::get('/autocomplete/profesionales-clinicos', [App\Http\Controllers\ClinicaController::class, 'autocompleteProfesionales'])->name('autocomplete.profesionales-clinicos');
     Route::get('/autocomplete/servicios-clinicos', [App\Http\Controllers\ClinicaController::class, 'autocompleteServicios'])->name('autocomplete.servicios-clinicos');
     Route::get('/citas/disponibilidad', [App\Http\Controllers\ClinicaController::class, 'disponibilidad'])->name('citas.disponibilidad');

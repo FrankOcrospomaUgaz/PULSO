@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('template_title')
-    Persona
+    {{ $tituloListado ?? 'Persona' }}
 @endsection
 
 @section('content')
@@ -18,7 +18,7 @@
                                 <div class="input-field" style="flex: 1; margin-top: 0;">
                                     <i class="material-icons prefix">search</i>
                                     <input type="text" id="search-input" class="validate" placeholder="Buscar..."
-                                        data-url-base="{{ route('persona.index') }}">
+                                        data-url-base="{{ route($rutaListado ?? 'persona.index') }}">
                                 </div>
                                 <!-- Botón Buscar -->
                                 <a class="btn waves-effect waves-light darken-2 tooltipped btn-buscar" data-tooltip="Buscar"
@@ -33,7 +33,7 @@
                             style="margin-top:0; padding-top:0;">
                             @foreach ($operaciones as $operacion)
                                 @if ($operacion->tipo == 'Tabla')
-                                    <a href="{{ route($operacion->accion, [$sucursal_id, 'CRUD']) }}"
+                                    <a href="{{ route($operacion->accion, $isProveedor && $rolProveedorId ? [$sucursal_id, 'CRUD', 'opcion' => 'documento', 'rol_id' => [$rolProveedorId]] : [$sucursal_id, 'CRUD']) }}"
                                         class="btn waves-effect waves-light btn-crear-persona {{ $operacion->color }}"
                                         data-sucursal-id="{{ $sucursal_id }}" {{-- Aquí agregamos el data-sucursal-id --}}
                                         style="border-radius: 10px;">
@@ -204,8 +204,8 @@
             <div class="swal2-icon swal2-question swal2-icon-show" style="display: flex;">
                 <div class="swal2-icon-content">?</div>
             </div>
-            <h4>Registrar personal</h4>
-            <p>¿De qué manera desea registrar su nuevo empleado?</p>
+            <h4>{{ $isProveedor ? 'Registrar proveedor' : 'Registrar personal' }}</h4>
+            <p>{{ $isProveedor ? 'Registra los datos del proveedor.' : '¿De qué manera desea registrar su nuevo empleado?' }}</p>
             <div class="modal-footer center-align">
                 <button id="opcion-doc-persona" class="btn btn-large" data-sucursal-id="{{ $sucursal_id }}">Nro. de
                     documento</button>

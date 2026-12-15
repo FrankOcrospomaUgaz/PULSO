@@ -12,12 +12,12 @@ use App\Models\Igv;
 use App\Models\Listaunidad;
 use App\Models\Marca;
 use App\Models\Persona;
+use App\Models\Rol;
 use App\Models\RelListaunidadsucursal;
 use App\Models\RelParametrosucursal;
 use App\Models\RelProductosucursal;
 use App\Models\Stockproducto;
 use App\Models\Subalmacen;
-use App\Models\Ubicacion;
 use App\Models\Unidad;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -91,22 +91,20 @@ class ProductoController extends Controller
 
         $marcas = Marca::all();
         $unidades_base = Unidad::all();
-        $ubicaciones = Ubicacion::all();
         $subalmacenes = Subalmacen::all();
         $igvs = Igv::all();
-
-        // Obtener proveedores con rol_id 4
-        $proveedores = Persona::whereHas('rolpersonas', function ($query) {
-            $query->where('rol_id', 4);
-        })->get();
-
-
 
         // Obtener el usuario autenticado y su empresa
         $user = Auth::user();
         $persona = Persona::find($user->persona_id);
         $sucursal = Sucursal::find($persona->sucursal_id);
         $empresa_id = $sucursal->empresa_id;
+        $rolProveedorId = Rol::whereRaw('LOWER(TRIM(descripcion)) = ?', ['proveedor'])->value('id');
+        $proveedores = $rolProveedorId
+            ? Persona::with('personamaestro')->where('sucursal_id', $sucursal->id)
+                ->whereHas('rolpersonas', fn ($query) => $query->where('rol_id', $rolProveedorId)->where('sucursal_id', $sucursal->id))
+                ->orderBy('nombres')->orderBy('apellidos')->get()
+            : collect();
         // Obtener listas de opciones para campos foráneos
         $categorias = Categorium::whereNull('categoria_id')
             ->whereHas('relCategoriasucursal', function ($query) use ($sucursal) {
@@ -135,10 +133,10 @@ class ProductoController extends Controller
             'categorias',
             'marcas',
             'unidades_base',
-            'ubicaciones',
             'subalmacenes',
             'igvs',
             'proveedores',
+            'rolProveedorId',
             'empresa_id',
             'sucursal_id',
             'ultimo_codigo' // Pasamos el nuevo código a la vista
@@ -187,31 +185,30 @@ class ProductoController extends Controller
             $producto->compuesto = 'N';
             $producto->autoproduccion = 'N';
             $producto->peso = $request->has('peso') ? (float) $request->input('peso') : 0.0;
-            $producto->comentario = $request->input('comentario', '') !== null ? $request->input('comentario') : '';
-            $producto->nro_parte = $request->input('nro_parte', '') !== null ? $request->input('nro_parte') : '';
-            $producto->caracteristicas = $request->input('caracteristicas', '') !== null ? $request->input('caracteristicas') : '';
-            $producto->imagen = $request->input('imagen', '');
+            $producto->comentario = $request->input('comentario') ?? '';
+            $producto->nro_parte = $request->input('nro_parte') ?? '';
+            $producto->caracteristicas = $request->input('caracteristicas') ?? '';
+            $producto->imagen = $request->input('imagen') ?? '';
             $producto->complemento = 'NO';
             $producto->modocomplemento = '';
             $producto->empresa_id = $request->input('empresa_id');
             $producto->clasificacion = 'Bien';
             $producto->distribuidor_id = null;
-            $producto->imagen2 = $request->input('imagen2', '');
-            $producto->imagen3 = $request->input('imagen3', '');
+            $producto->imagen2 = $request->input('imagen2') ?? '';
+            $producto->imagen3 = $request->input('imagen3') ?? '';
 
             $producto->save();
             // Crear registro en `rel_productosucursal`
             $relProductoSucursal = new RelProductosucursal();
             $relProductoSucursal->producto_id = $producto->id;
             $relProductoSucursal->sucursal_id = $request->input('sucursal_id'); // ID de sucursal necesario
-            $relProductoSucursal->stockminimo = $request->input('stockminimo', 0);
-            $relProductoSucursal->stockmaximo = $request->input('stockmaximo', 0);
-            $relProductoSucursal->stockoptimo = $request->input('stockoptimo', 0);
-            $relProductoSucursal->minimovender = $request->input('minimovender', 0);
-            $relProductoSucursal->minimocomprar = $request->input('minimocomprar', 0);
-            $relProductoSucursal->ubicacion_id = $request->input('ubicacion_id');
-            $relProductoSucursal->fila = $request->input('fila', 0) !== null ? $request->input('fila') : 0;
-            $relProductoSucursal->columna = $request->input('columna', 0) !== null ? $request->input('columna') : 0;
+            $relProductoSucursal->stockminimo = $request->input('stockminimo') ?? 0;
+            $relProductoSucursal->stockmaximo = $request->input('stockmaximo') ?? 0;
+            $relProductoSucursal->stockoptimo = $request->input('stockoptimo') ?? 0;
+            $relProductoSucursal->minimovender = $request->input('minimovender') ?? 0;
+            $relProductoSucursal->minimocomprar = $request->input('minimocomprar') ?? 0;
+            $relProductoSucursal->fila = $request->input('fila') ?? 0;
+            $relProductoSucursal->columna = $request->input('columna') ?? 0;
             $relProductoSucursal->subalmacen_id = $request->input('subalmacen_id');
 
             // GUARDAR el registro antes de buscarlo de nuevo
@@ -301,14 +298,8 @@ class ProductoController extends Controller
         // Obtener listas de opciones para campos foráneos
         $marcas = Marca::all();
         $unidades_base = Unidad::all();
-        $ubicaciones = Ubicacion::all();
         $subalmacenes = Subalmacen::all();
         $igvs = Igv::all();
-
-        // Obtener proveedores con rol_id 4
-        $proveedores = Persona::whereHas('rolpersonas', function ($query) {
-            $query->where('rol_id', 4);
-        })->get();
 
         // Obtener el usuario autenticado y su empresa
         $user = Auth::user();
@@ -316,6 +307,12 @@ class ProductoController extends Controller
         $sucursal = Sucursal::find($persona->sucursal_id);
         $empresa_id = $sucursal->empresa_id;
         $sucursal_id = $sucursal->id;
+        $rolProveedorId = Rol::whereRaw('LOWER(TRIM(descripcion)) = ?', ['proveedor'])->value('id');
+        $proveedores = $rolProveedorId
+            ? Persona::with('personamaestro')->where('sucursal_id', $sucursal->id)
+                ->whereHas('rolpersonas', fn ($query) => $query->where('rol_id', $rolProveedorId)->where('sucursal_id', $sucursal->id))
+                ->orderBy('nombres')->orderBy('apellidos')->get()
+            : collect();
         $categorias = Categorium::whereNull('categoria_id')
             ->whereHas('relCategoriasucursal', function ($query) use ($sucursal) {
                 $query->where('sucursal_id', $sucursal->id);
@@ -327,10 +324,10 @@ class ProductoController extends Controller
             'categorias',
             'marcas',
             'unidades_base',
-            'ubicaciones',
             'subalmacenes',
             'igvs',
             'proveedores',
+            'rolProveedorId',
             'empresa_id',
             'sucursal_id'
         ));
@@ -381,14 +378,13 @@ class ProductoController extends Controller
                 ->where('sucursal_id', $request->input('sucursal_id'))
                 ->firstOrFail();
 
-            $relProductoSucursal->stockminimo = $request->input('stockminimo', 0);
-            $relProductoSucursal->stockmaximo = $request->input('stockmaximo', 0);
+            $relProductoSucursal->stockminimo = $request->input('stockminimo') ?? 0;
+            $relProductoSucursal->stockmaximo = $request->input('stockmaximo') ?? 0;
             $relProductoSucursal->stockoptimo = $request->input('stockoptimo', $relProductoSucursal->stockoptimo);
             $relProductoSucursal->minimovender = $request->input('minimovender', $relProductoSucursal->minimovender);
             $relProductoSucursal->minimocomprar = $request->input('minimocomprar', $relProductoSucursal->minimocomprar);
-            $relProductoSucursal->ubicacion_id = $request->input('ubicacion_id');
-            $relProductoSucursal->fila = $request->input('fila', $relProductoSucursal->fila);
-            $relProductoSucursal->columna = $request->input('columna', $relProductoSucursal->columna);
+            $relProductoSucursal->fila = $request->input('fila') ?? $relProductoSucursal->fila ?? 0;
+            $relProductoSucursal->columna = $request->input('columna') ?? $relProductoSucursal->columna ?? 0;
             $relProductoSucursal->subalmacen_id = $request->input('subalmacen_id');
 
             // Obtener el usuario autenticado y su sucursal

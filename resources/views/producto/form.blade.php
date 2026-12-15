@@ -21,7 +21,7 @@
             </div>
 
             <div class="row">
-                <div class="input-field col s12 m6">
+                <div class="input-field col s12 m3">
                     <select name="categoria_id" id="categoria_id" required>
                         <option value="" disabled @selected(!old('categoria_id', $producto?->categoria_id))>Selecciona una categoría</option>
                         @foreach($categorias as $categoria)
@@ -30,17 +30,23 @@
                     </select>
                     <label for="categoria_id">Categoría</label>
                     @error('categoria_id')<small class="red-text">{{ $message }}</small>@enderror
+                    @if($categorias->isEmpty())
+                        <a class="btn-small waves-effect" href="{{ route('categoria.create') }}"><i class="fa-solid fa-plus left"></i>Agregar categoría</a>
+                    @endif
                 </div>
-                <div class="input-field col s12 m3">
+                <div class="input-field col s12 m2">
                     <select name="marca_id" id="marca_id">
-                        <option value="">Sin marca</option>
+                        <option value="">Sin laboratorio</option>
                         @foreach($marcas as $marca)
-                            <option value="{{ $marca->id }}" @selected(old('marca_id', $producto?->marca_id) == $marca->id)>{{ $marca->nombre }}</option>
+                            <option value="{{ $marca->id }}" @selected(old('marca_id', $producto?->marca_id) == $marca->id)>{{ $marca->descripcion }}</option>
                         @endforeach
                     </select>
-                    <label for="marca_id">Marca</label>
+                    <label for="marca_id">Laboratorio</label>
+                    @if($marcas->isEmpty())
+                        <a class="btn-small waves-effect" href="{{ route('marca.create') }}"><i class="fa-solid fa-plus left"></i>Agregar laboratorio</a>
+                    @endif
                 </div>
-                <div class="input-field col s12 m3">
+                <div class="input-field col s12 m2">
                     <select name="unidadbase_id" id="unidadbase_id" required>
                         <option value="" disabled @selected(!old('unidadbase_id', $producto?->unidadbase_id))>Selecciona unidad</option>
                         @foreach($unidades_base as $unidad)
@@ -51,28 +57,20 @@
                     @error('unidadbase_id')<small class="red-text">{{ $message }}</small>@enderror
                 </div>
 
-            </div>
-
-            <div class="row">
-                <div class="input-field col s12 m4">
-                    <select name="proveedor_id" id="proveedor_id">
-                        <option value="">Sin proveedor asignado</option>
-                        @foreach($proveedores as $proveedor)
-                            <option value="{{ $proveedor->id }}" @selected(old('proveedor_id', $producto?->relProductosucursal?->proveedor_id) == $proveedor->id)>{{ $proveedor->nombre }}</option>
-                        @endforeach
-                    </select>
-                    <label for="proveedor_id">Proveedor</label>
+                <div class="input-field col s12 m3 clinica-selection-field">
+                    @php
+                        $proveedorSeleccionado = $proveedores->firstWhere('id', old('proveedor_id', $producto?->relProductosucursal?->proveedor_id));
+                        $proveedorLabel = $proveedorSeleccionado
+                            ? trim(($proveedorSeleccionado->personamaestro?->nrodoc ? $proveedorSeleccionado->personamaestro->nrodoc.' - ' : '').$proveedorSeleccionado->apellidos.' '.$proveedorSeleccionado->nombres)
+                            : '';
+                    @endphp
+                    <input type="text" id="producto-proveedor-autocomplete" class="autocomplete clinica-autocomplete" data-autocomplete-url="{{ route('autocomplete.proveedores') }}" data-id-target="#producto-proveedor-id" placeholder="Buscar proveedor por nombre o RUC" value="{{ $proveedorLabel }}" autocomplete="off">
+                    <input type="hidden" name="proveedor_id" id="producto-proveedor-id" value="{{ old('proveedor_id', $producto?->relProductosucursal?->proveedor_id) }}">
+                    <a href="{{ route('persona.create', [$sucursal_id, 'CRUD', 'opcion' => 'documento', 'rol_id' => $rolProveedorId ? [$rolProveedorId] : [], 'seleccionar_en_proveedor' => 1]) }}" class="btn-floating teal btn-crear btn-agregar-clinico" data-target-input="producto-proveedor-autocomplete" aria-label="Agregar proveedor" title="Agregar proveedor"><i class="fa-solid fa-plus"></i></a>
+                    <button type="button" class="btn-floating red clinica-autocomplete-clear" data-target-input="producto-proveedor-autocomplete" style="display:{{ $proveedorSeleccionado ? 'inline-flex' : 'none' }}" aria-label="Quitar proveedor" title="Quitar proveedor"><i class="fa-solid fa-xmark"></i></button>
+                    <label for="producto-proveedor-autocomplete" class="active">Proveedor</label>
                 </div>
-                <div class="input-field col s12 m4">
-                    <select name="ubicacion_id" id="ubicacion_id">
-                        <option value="">Sin ubicación asignada</option>
-                        @foreach($ubicaciones as $ubicacion)
-                            <option value="{{ $ubicacion->id }}" @selected(old('ubicacion_id', $producto?->relProductosucursal?->ubicacion_id) == $ubicacion->id)>{{ $ubicacion->nombre }}</option>
-                        @endforeach
-                    </select>
-                    <label for="ubicacion_id">Ubicación</label>
-                </div>
-                <div class="input-field col s12 m4">
+                <div class="input-field col s12 m2">
                     <select name="subalmacen_id" id="subalmacen_id">
                         <option value="">Almacén principal</option>
                         @foreach($subalmacenes as $subalmacen)
