@@ -22,10 +22,15 @@ class ClinicaDemoCatalogoSeeder extends Seeder
         if (!$branch?->id || !$branch?->empresa_id) {
             throw new \RuntimeException('CAJADEMO debe tener una sucursal y empresa asignadas.');
         }
+        $districtId = (int) ($user->persona?->distrito_id ?? 0);
+        if (!$districtId) {
+            throw new \RuntimeException('CAJADEMO debe tener un distrito asignado para cargar proveedores de prueba.');
+        }
 
-        DB::transaction(function () use ($branch): void {
+        DB::transaction(function () use ($branch, $districtId): void {
             $branchId = (int) $branch->id;
             $companyId = (int) $branch->empresa_id;
+            $this->actualizarProveedoresDemo($branchId, $districtId);
             $this->actualizarServiciosClinicos($branchId);
             $this->actualizarPersonasDePrueba($branchId);
             $this->actualizarCitasDePrueba($branchId);
@@ -33,6 +38,49 @@ class ClinicaDemoCatalogoSeeder extends Seeder
         });
 
         $this->command?->info('Catálogo clínico realista y datos de prueba actualizados para CLINICA DEMO.');
+    }
+
+    private function actualizarProveedoresDemo(int $branchId, int $districtId): void
+    {
+        $roleId = DB::table('rol')->whereNull('deleted_at')
+            ->whereRaw('LOWER(TRIM(descripcion)) = ?', ['proveedor'])->value('id');
+        if (!$roleId) {
+            $roleId = DB::table('rol')->insertGetId([
+                'descripcion' => 'Proveedor', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        $samples = [
+            ['20600000001', 'DISTRIBUIDORA MÉDICA ANDINA DEMO', '999000301', 'proveedor.andina@example.test'],
+            ['20600000002', 'FARMASALUD PERÚ DEMO', '999000302', 'proveedor.farmasalud@example.test'],
+            ['20600000003', 'INSUMOS CLÍNICOS DEL NORTE DEMO', '999000303', 'proveedor.insumos@example.test'],
+        ];
+
+        foreach ($samples as [$ruc, $businessName, $phone, $email]) {
+            $master = Personamaestro::updateOrCreate(
+                ['nrodoc' => $ruc],
+                ['tipopersona' => 'Juridico', 'nombres' => $businessName, 'apellidos' => '', 'sexo' => 'M']
+            );
+            $supplier = Persona::updateOrCreate(
+                ['personamaestro_id' => $master->id, 'sucursal_id' => $branchId],
+                [
+                    'nombres' => $businessName,
+                    'apellidos' => '',
+                    'direccion' => 'Av. Demo 100, Lima',
+                    'email' => $email,
+                    'telefonofijo' => '014000301',
+                    'telefonomovil' => $phone,
+                    'imagen' => '-',
+                    'compartido' => 'N',
+                    'distrito_id' => $districtId,
+                ]
+            );
+
+            DB::table('rolpersona')->updateOrInsert(
+                ['persona_id' => $supplier->id, 'rol_id' => $roleId, 'sucursal_id' => $branchId],
+                ['deleted_at' => null, 'created_at' => now(), 'updated_at' => now()]
+            );
+        }
     }
 
     private function actualizarServiciosClinicos(int $branchId): void

@@ -86,7 +86,7 @@
                                         <th class="no-hide">Código</th>
                                         <th class="no-hide">Medicamento o producto</th>
                                         <th class="no-hide">Categoría</th>
-                                        <th>Marca</th>
+                                        <th>Laboratorio</th>
                                         <th>Unidad</th>
                                         <th>P. compra</th>
                                         <th class="no-hide">P. venta</th>
@@ -101,7 +101,7 @@
                                             <td>{{ $producto->codigo }}</td>
                                             <td>{{ $producto->descripcion }}</td>
                                             <td>{{ $producto->categorium?->descripcion ?? '—' }}</td>
-                                            <td>{{ $producto->marca?->nombre ?? '—' }}</td>
+                                            <td>{{ $producto->marca?->descripcion ?? '—' }}</td>
                                             <td>{{ $producto->unidad?->descripcion ?? '—' }}</td>
                                             <td>{{ $producto->relListaUnidadSucursal?->preciocompra ?? '—' }}</td>
                                             <td>{{ $producto->relListaUnidadSucursal?->precioventa ?? '—' }}</td>

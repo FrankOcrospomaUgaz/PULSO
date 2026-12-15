@@ -37,8 +37,18 @@ public function index(Request $request)
     $search = $request->input('search');
     $sucursal_id = Auth::user()->persona->sucursal_id;
     $perPage = request()->input('perPage', 10);
-    $query = Persona::with('personamaestro')
+    $isProveedor = $request->routeIs('proveedor.index');
+    $rutaListado = $isProveedor ? 'proveedor.index' : 'persona.index';
+    $tituloListado = $isProveedor ? 'Proveedores' : 'Persona';
+    $rolProveedorId = Rol::whereRaw('LOWER(TRIM(descripcion)) = ?', ['proveedor'])->value('id');
+    $query = Persona::with(['personamaestro', 'ubigeo'])
         ->where('sucursal_id', $sucursal_id);
+
+    if ($isProveedor) {
+        $query->whereHas('rolpersonas', function ($roleQuery) use ($rolProveedorId, $sucursal_id) {
+            $roleQuery->where('rol_id', $rolProveedorId)->where('sucursal_id', $sucursal_id);
+        });
+    }
 
     if ($search) {
         // Búsqueda tanto en tabla persona como en personamaestro
@@ -57,11 +67,44 @@ public function index(Request $request)
     $operaciones = Operacione::where('tabla_id', 32)->where('estado', true)->get();
 
     if ($request->ajax()) {
-        return view('persona.clientes', compact('personas', 'operaciones', 'sucursal_id'))->render();
+        return view('persona.clientes', compact('personas', 'operaciones', 'sucursal_id', 'isProveedor', 'rutaListado', 'tituloListado', 'rolProveedorId'))->render();
     }
 
-    return view('persona.clientes', compact('personas', 'operaciones', 'sucursal_id'))
+    return view('persona.clientes', compact('personas', 'operaciones', 'sucursal_id', 'isProveedor', 'rutaListado', 'tituloListado', 'rolProveedorId'))
         ->with('i', (request()->input('page', 1) - 1) * $personas->perPage());
+}
+
+public function autocompleteProveedores(Request $request)
+{
+    $sucursal_id = Auth::user()->persona->sucursal_id;
+    $rolProveedorId = Rol::whereRaw('LOWER(TRIM(descripcion)) = ?', ['proveedor'])->value('id');
+    if (!$rolProveedorId) {
+        return response()->json([]);
+    }
+
+    $term = trim((string) $request->query('q', ''));
+    $query = Persona::with('personamaestro')
+        ->where('sucursal_id', $sucursal_id)
+        ->whereHas('rolpersonas', fn ($roleQuery) => $roleQuery
+            ->where('rol_id', $rolProveedorId)
+            ->where('sucursal_id', $sucursal_id));
+
+    if ($term !== '') {
+        $query->where(function ($personQuery) use ($term) {
+            $personQuery->where('nombres', 'ilike', "%{$term}%")
+                ->orWhere('apellidos', 'ilike', "%{$term}%")
+                ->orWhere('email', 'ilike', "%{$term}%")
+                ->orWhereHas('personamaestro', fn ($masterQuery) => $masterQuery->where('nrodoc', 'ilike', "%{$term}%"));
+        });
+    }
+
+    $items = $query->orderBy('nombres')->orderBy('apellidos')->get()->map(fn ($proveedor) => [
+        'id' => $proveedor->id,
+        'label' => trim(($proveedor->personamaestro?->nrodoc ? $proveedor->personamaestro->nrodoc.' - ' : '')
+            .$proveedor->apellidos.' '.$proveedor->nombres),
+    ]);
+
+    return response()->json($items);
 }
 
     /**
@@ -98,6 +141,8 @@ public function index(Request $request)
         $perfiles = Perfile::where('id', '!=', 9)->get();
         $opciones = Menuopcione::where('estado', true)->get();
         $roles = Rol::get();
+        $rolesPreseleccionados = $request->query('rol_id', []);
+        $seleccionarEnProveedor = $request->boolean('seleccionar_en_proveedor');
 
         // Pasar los acompañantes a la vista
         return view('persona.create', compact(
@@ -110,6 +155,8 @@ public function index(Request $request)
             'perfiles',
             'opciones',
             'roles',
+            'rolesPreseleccionados',
+            'seleccionarEnProveedor',
             'opcion',
             'accion',
             'acompanantes',
@@ -498,6 +545,21 @@ public function index(Request $request)
                     'success' => true,
                     'message' => 'Paciente registrado correctamente.',
                     'redirect_url' => route('pacientes.index'),
+                ]);
+            } elseif (
+                $accion == 'CRUD'
+                && $request->boolean('seleccionar_en_proveedor')
+                && ($rolProveedorId = Rol::whereRaw('LOWER(TRIM(descripcion)) = ?', ['proveedor'])->value('id'))
+                && in_array((string) $rolProveedorId, array_map('strval', (array) $request->input('rol_id', [])), true)
+            ) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Proveedor creado exitosamente.',
+                    'selection_type' => 'proveedores',
+                    'selection_item' => [
+                        'id' => $persona->id,
+                        'label' => trim(($personamaestro->nrodoc ? $personamaestro->nrodoc.' - ' : '').$persona->apellidos.' '.$persona->nombres),
+                    ],
                 ]);
             } elseif ($accion == 'CRUD') {
                 return response()->json([

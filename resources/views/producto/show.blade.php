@@ -41,8 +41,8 @@
                             {{ $producto->categoria_id }}
                         </div>
                         <div class="form-group mb-2 mb20">
-                            <strong>Marca Id:</strong>
-                            {{ $producto->marca_id }}
+                            <strong>Laboratorio:</strong>
+                            {{ $producto->marca?->descripcion ?? '—' }}
                         </div>
                         <div class="form-group mb-2 mb20">
                             <strong>Unidadbase Id:</strong>

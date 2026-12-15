@@ -261,6 +261,10 @@ Pasaporte
             @php
                 $selectedRoles = old('rol_id');
 
+                if (!$selectedRoles && !empty($rolesPreseleccionados ?? [])) {
+                    $selectedRoles = $rolesPreseleccionados;
+                }
+
                 if (!$selectedRoles && isset($persona) && $persona->roles) {
                     $selectedRoles = $persona->roles->pluck('id')->toArray();
                 }
@@ -268,10 +272,13 @@ Pasaporte
                 if (empty($selectedRoles)) {
                     $selectedRoles = [3];
                 }
+
+                $rolProveedorId = $roles->first(fn ($rol) => mb_strtolower(trim($rol->descripcion)) === 'proveedor')?->id;
+                $rolesVisibles = array_filter([3, 4, 5, 2, $rolProveedorId]);
             @endphp
                 <div class="row without-bottom" style="margin-bottom: -10px;">
                     @foreach ($roles as $rol)
-                        @if (in_array($rol->id, [3, 4, 5, 2]))
+                        @if (in_array((int) $rol->id, $rolesVisibles, true))
                             <div class="col s12 m6 l2">
                                 <p class="without-tb left-align">
                                     <label class="truncate" for="rol_id{{ $rol->id }}">

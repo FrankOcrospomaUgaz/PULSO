@@ -9,6 +9,9 @@
             <div class="card-body bg-white">
                 <form id="form" enctype="multipart/form-data">
                     @csrf
+                    @if(!empty($seleccionarEnProveedor))
+                        <input type="hidden" name="seleccionar_en_proveedor" value="1">
+                    @endif
                     <input type="hidden" id="form-action-url" value="{{ route('persona.store') }}">
                     @include('persona.form')
                 </form>

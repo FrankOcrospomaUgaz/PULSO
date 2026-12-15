@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('template_title')
-    {{ $marca->name ?? __('Show') . " " . __('Marca') }}
+    {{ $marca->name ?? __('Show') . " " . __('Laboratorio') }}
 @endsection
 
 @section('content')
@@ -11,10 +11,10 @@
                 <div class="card">
                     <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
                         <div class="float-left">
-                            <span class="card-title">{{ __('Show') }} Marca</span>
+                            <span class="card-title">{{ __('Show') }} Laboratorio</span>
                         </div>
                         <div class="float-right">
-                            <a class="btn btn-primary btn-sm" href="{{ route('marcas.index') }}"> {{ __('Back') }}</a>
+                            <a class="btn btn-primary btn-sm" href="{{ route('marca.index') }}"> {{ __('Back') }}</a>
                         </div>
                     </div>
 

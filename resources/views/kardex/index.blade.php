@@ -38,7 +38,7 @@
                                         <label>Categoría</label>
                                     </div>
                                 </div>
-                                <!-- Marca -->
+                                <!-- Laboratorio -->
                                 <div class="col s12 m2">
                                     <div class="input-field">
                                         <select id="marca-filter" name="marca_id">
@@ -50,7 +50,7 @@
                                                 </option>
                                             @endforeach
                                         </select>
-                                        <label>Marca</label>
+                                        <label>Laboratorio</label>
                                     </div>
                                 </div>
                                 <!-- Fecha inicio -->

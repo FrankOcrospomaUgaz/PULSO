@@ -19,7 +19,6 @@ function inicializarEtiquetasFlotantes(contenedor = document) {
         field.dataset.floatingLabelInitialized = 'true';
     });
 }
-
 // Filtro AJAX para Huesped
 function filterHuesped() {
     const tipoPersona = document.getElementById('tipopersona').value;
@@ -9552,7 +9551,7 @@ function inicializarModal() {
         let ticketReturnHtml = '';
         const ticketFormBeforeQuickAdd = document.querySelector('#ticket-form');
         const modalBodyBeforeQuickAdd = document.getElementById('modal-body-content');
-        if (ticketFormBeforeQuickAdd && modalBodyBeforeQuickAdd) {
+        if (clinicaQuickAddTarget && modalBodyBeforeQuickAdd) {
             const snapshot = modalBodyBeforeQuickAdd.cloneNode(true);
             const liveFields = modalBodyBeforeQuickAdd.querySelectorAll('input, textarea, select');
             const savedFields = snapshot.querySelectorAll('input, textarea, select');
