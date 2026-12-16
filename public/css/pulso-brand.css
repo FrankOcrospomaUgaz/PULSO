@@ -160,6 +160,18 @@ textarea.materialize-textarea:focus:not([readonly]) {
     -webkit-overflow-scrolling: touch;
 }
 
+/* Unifica el margen interior de los formularios CRUD, incluso si su Blade
+   incluye o no un .modal-content propio. */
+#modal #modal-body-content > .main-body > .row > .col > .card-body {
+    padding-left: 32px;
+    padding-right: 32px;
+}
+
+#modal #modal-body-content > .main-body > .row > .col > .card-body .modal-content {
+    padding-left: 0;
+    padding-right: 0;
+}
+
 .modal .modal-content {
     padding: 30px 32px;
     color: var(--pulso-ink);
@@ -1428,50 +1440,8 @@ textarea.materialize-textarea:focus:not([readonly]) {
 #clinical-calendar .cita-estado-anulada,
 #clinical-calendar .cita-estado-no_asistio { background: #c64b4b; }
 
-.clinica-cita-modal {
-    width: min(920px, 94vw);
-    max-height: 88vh;
-    height: auto;
-    border-radius: 20px;
-    overflow: hidden;
-    box-shadow: 0 22px 70px rgb(18 29 53 / 28%);
-}
 
-.clinica-cita-modal.modal-fixed-footer {
-    height: min(780px, 88vh);
-    max-height: 88vh;
-}
 
-.clinica-nueva-cita-modal.modal-fixed-footer {
-    width: min(1080px, 94vw);
-    height: min(820px, 90vh);
-    max-height: 90vh;
-    border-radius: 16px;
-    overflow: hidden;
-}
-
-.clinica-nueva-cita-modal .modal-content {
-    max-height: calc(90vh - 64px);
-    padding: 30px 34px 20px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-}
-
-.clinica-nueva-cita-heading {
-    margin-bottom: 18px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #e2e7ef;
-}
-
-.clinica-nueva-cita-heading h4 {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    margin: 5px 0;
-    color: #202b45;
-    font-size: 1.65rem;
-    font-weight: 750;
-}
 
 .clinica-nueva-cita-heading h4 i { color: #213f91; }
 .clinica-nueva-cita-heading p { margin: 0; color: #66728a; }
@@ -1501,73 +1471,11 @@ textarea.materialize-textarea:focus:not([readonly]) {
 .citas-records-per-page span { margin-right: 0; color: #18233f; font-size: 1.15rem; }
 .citas-grid-options { display: flex; align-items: center; justify-content: flex-end; padding-right: 0 !important; }
 
-.citas-new-action .btn {
-    margin: 0;
-    white-space: nowrap;
-}
 
-.cita-open-update {
-    margin: 0;
-}
 
-.cita-open-update.btn-floating,
-.cita-open-update.btn-floating:hover,
-.cita-open-update.btn-floating:focus {
-    background-color: #fdd835 !important;
-}
 
-.cita-open-update.btn-floating i { color: #171717 !important; }
-.cita-open-update.btn-floating::after { display: none; }
 
-#clinica-actualizar-cita-modal {
-    width: min(92vw, 760px);
-    max-height: 88vh;
-    border-radius: 18px;
-    overflow: hidden;
-    box-shadow: 0 24px 70px rgba(20, 32, 58, .24);
-}
 
-#clinica-actualizar-cita-modal .modal-content {
-    max-height: calc(88vh - 74px);
-    padding: 28px 32px 20px;
-    overflow-y: auto;
-}
-
-.clinica-actualizar-cita-resumen {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    margin: 18px 0 8px;
-    padding: 15px 18px;
-    border-left: 4px solid #213f91;
-    background: #f2f5fa;
-    color: #65718a;
-}
-
-.clinica-actualizar-cita-resumen strong {
-    color: #202b45;
-    font-size: 1rem;
-}
-
-.clinica-actualizar-cita-resumen span {
-    font-size: .9rem;
-}
-
-.clinica-cita-update-form .input-field {
-    margin-top: 1rem;
-    margin-bottom: 1.15rem;
-}
-
-.clinica-cita-update-form select.browser-default,
-.clinica-cita-update-form input[type="datetime-local"] {
-    box-sizing: border-box;
-    width: 100%;
-    height: 48px;
-    border: 1px solid #cfd7e5;
-    border-radius: 8px;
-    background-color: #fff;
-    padding: 0 12px;
-}
 
 .clinica-cita-update-form textarea.materialize-textarea {
     min-height: 76px;
@@ -1599,8 +1507,8 @@ textarea.materialize-textarea:focus:not([readonly]) {
     margin-bottom: 0;
 }
 
-.clinica-nueva-cita-modal #availability {
-    min-height: 55px;
+.clinica-nueva-cita-modal #modal-title {
+    margin: 0;
 }
 
 .clinica-nueva-cita-modal #availability button {
@@ -1608,6 +1516,19 @@ textarea.materialize-textarea:focus:not([readonly]) {
     border: 1px solid #d7dfeb;
     color: #213f91;
     font-weight: 700;
+}
+
+#modal #availability button.clinica-horario-slot {
+    margin: 5px 4px 0 0;
+    border: 1px solid #d7dfeb;
+    color: #213f91;
+    font-weight: 700;
+}
+
+#modal #availability button.clinica-horario-slot.is-selected {
+    border-color: #168379;
+    background: #168379 !important;
+    color: #fff !important;
 }
 
 .clinica-nueva-cita-modal #availability button:hover,
@@ -1622,11 +1543,110 @@ textarea.materialize-textarea:focus:not([readonly]) {
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
-    padding: 0 28px;
-    border-top: 1px solid #e5e9f0;
+    min-height: 72px;
+    padding: 12px 24px;
+    border-top: 1px solid var(--pulso-line);
+    background: transparent;
+    box-shadow: none;
 }
 .clinica-nueva-cita-modal .modal-footer .btn,
 .clinica-nueva-cita-modal .modal-footer .btn-flat { margin: 0; }
+
+#horarios-week-calendar {
+    --horarios-navy: #1d376f;
+    margin: 18px 0 12px;
+    color: #24324e;
+}
+
+#horarios-week-calendar .fc .fc-toolbar-title {
+    color: #17233e;
+    font-size: 1.35rem;
+    font-weight: 700;
+}
+
+#horarios-week-calendar .fc .fc-button-primary {
+    border-color: var(--horarios-navy);
+    border-radius: 9px;
+    background: var(--horarios-navy);
+    box-shadow: none;
+    text-transform: capitalize;
+}
+
+#horarios-week-calendar .fc .fc-button-primary:hover,
+#horarios-week-calendar .fc .fc-button-primary:focus,
+#horarios-week-calendar .fc .fc-button-primary.fc-button-active {
+    border-color: #168379;
+    background: #168379;
+}
+
+#horarios-week-calendar .fc .fc-col-header-cell-cushion {
+    padding: 10px 4px;
+    color: #1d376f;
+    font-weight: 700;
+    text-decoration: none;
+    text-transform: capitalize;
+}
+
+#horarios-week-calendar .fc .fc-timegrid-slot-label-cushion,
+#horarios-week-calendar .fc .fc-timegrid-axis-cushion {
+    color: #66748d;
+    font-weight: 600;
+}
+
+#horarios-week-calendar .fc .fc-timegrid-event {
+    border: 0;
+    border-radius: 4px !important;
+    box-shadow: 0 2px 6px rgb(19 32 61 / 16%);
+    cursor: pointer;
+    overflow: hidden;
+}
+
+#horarios-week-calendar .fc .fc-timegrid-event .fc-event-main {
+    border-radius: 4px !important;
+}
+
+#horarios-week-calendar .fc .fc-timegrid-event:hover {
+    filter: brightness(.95);
+    box-shadow: 0 4px 12px rgb(19 32 61 / 22%);
+}
+
+#horarios-week-calendar .horarios-fc-event {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow: hidden;
+    padding: 4px 6px;
+    line-height: 1.2;
+}
+
+#horarios-week-calendar .horarios-fc-event strong { font-size: .78rem; }
+
+#horarios-week-calendar .horarios-fc-event span,
+#horarios-week-calendar .horarios-fc-event small {
+    overflow: hidden;
+    font-size: .72rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#horario-profesional-modal .horario-profesional-label.active {
+    top: 0 !important;
+    transform: translateY(-14px) scale(.8) !important;
+    transform-origin: 0 0;
+}
+
+#horario-profesional-modal input[readonly] {
+    color: #17213b;
+}
+
+@media (max-width: 700px) {
+    #horarios-week-calendar .fc .fc-toolbar { flex-wrap: wrap; gap: 8px; }
+    #horarios-week-calendar .fc .fc-toolbar-title { font-size: 1.05rem; }
+    #horarios-week-calendar .fc .fc-button { padding: .35em .5em; font-size: .78rem; }
+    #horarios-week-calendar .horarios-fc-event strong { font-size: .7rem; }
+    #horarios-week-calendar .horarios-fc-event span,
+    #horarios-week-calendar .horarios-fc-event small { font-size: .65rem; }
+}
 
 .clinica-cita-modal .modal-content {
     max-height: calc(88vh - 64px);
@@ -1746,6 +1766,28 @@ textarea.materialize-textarea:focus:not([readonly]) {
     transform-origin: 0 0;
 }
 
+.ticket-item-kind {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.5;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.ticket-item-kind-service {
+    color: #1b5790;
+    background: #e8f2fb;
+}
+
+.ticket-item-kind-product {
+    color: #11766f;
+    background: #e4f5f1;
+}
+
 .clinica-cita-modal .modal-footer {
     display: flex;
     align-items: center;
@@ -1757,6 +1799,11 @@ textarea.materialize-textarea:focus:not([readonly]) {
 }
 
 @media (max-width: 600px) {
+    #modal #modal-body-content > .main-body > .row > .col > .card-body {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
     #clinical-calendar .fc .fc-toolbar { flex-wrap: wrap; gap: 10px; }
     #clinical-calendar .fc .fc-toolbar-title { font-size: 1.05rem; }
     #clinical-calendar .fc .fc-button { padding: .35em .55em; font-size: .82rem; }
@@ -1769,7 +1816,7 @@ textarea.materialize-textarea:focus:not([readonly]) {
     .clinica-cita-state-form { padding: 16px 14px 8px; }
     .clinica-cita-modal .modal-footer { padding: 0 10px; }
     .clinica-calendar-actions { justify-content: flex-start; margin-top: 8px; }
-    .clinica-nueva-cita-modal.modal-fixed-footer { width: 96vw; height: 92vh; max-height: 92vh; }
-    .clinica-nueva-cita-modal .modal-content { max-height: calc(92vh - 64px); padding: 22px 18px 16px; }
+    .clinica-nueva-cita-modal.modal-fixed-footer { width: 96vw; height: 90vh; max-height: 90vh; }
+    .clinica-nueva-cita-modal .modal-content { max-height: calc(90vh - 72px); padding: 22px 18px 16px; }
     .clinica-nueva-cita-heading h4 { font-size: 1.35rem; }
 }

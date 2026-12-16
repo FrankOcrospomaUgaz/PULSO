@@ -147,7 +147,8 @@ class ClinicaController extends Controller
             ));
         }
         $especialidades = $type === 'servicios-clinicos' ? $this->especialidadesClinicas($this->sucursal($request)) : [];
-        return view('clinica.form', ['row' => null, 'title' => $title, 'type' => $type, 'seleccionarEnCita' => $seleccionarEnCita, 'especialidades' => $especialidades]);
+        $view = $type === 'servicios-clinicos' ? 'clinica.create' : 'clinica.form';
+        return view($view, ['row' => null, 'title' => $title, 'type' => $type, 'seleccionarEnCita' => $seleccionarEnCita, 'especialidades' => $especialidades]);
     }
 
     public function store(Request $request, string $type)
@@ -218,7 +219,8 @@ class ClinicaController extends Controller
         }
         $especialidades = $type === 'servicios-clinicos' ? $this->especialidadesClinicas($this->sucursal($request)) : [];
         if ($type === 'servicios-clinicos' && $row->especialidad && !in_array($row->especialidad, $especialidades, true)) $especialidades[] = $row->especialidad;
-        return view('clinica.form', compact('row', 'title', 'type', 'especialidades'));
+        $view = $type === 'servicios-clinicos' ? 'clinica.edit' : 'clinica.form';
+        return view($view, compact('row', 'title', 'type', 'especialidades'));
     }
 
     public function update(Request $request, int $id, string $type)
@@ -271,13 +273,23 @@ class ClinicaController extends Controller
     {
         $filters = $request->validate([
             'fecha' => 'nullable|date',
+            'fecha_desde' => 'nullable|date',
+            'fecha_hasta' => 'nullable|date',
             'profesional_id' => ['nullable', 'integer', Rule::exists('profesional_clinico', 'id')->where('sucursal_id', $this->sucursal($request))],
             'servicio_id' => ['nullable', 'integer', Rule::exists('servicio_clinico', 'id')->where('sucursal_id', $this->sucursal($request))],
             'perPage' => 'nullable|integer|in:10,25,50,100',
         ]);
-        $date = $filters['fecha'] ?? now()->toDateString();
+        $dateFrom = $filters['fecha_desde'] ?? $filters['fecha'] ?? now()->toDateString();
+        $dateTo = $filters['fecha_hasta'] ?? $filters['fecha'] ?? $dateFrom;
+        if ($dateTo < $dateFrom) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'fecha_hasta' => 'La fecha hasta debe ser igual o posterior a la fecha desde.',
+            ]);
+        }
         $branch = $this->sucursal($request);
-        $query = $this->citaQuery($request)->whereDate('inicio', $date);
+        $query = $this->citaQuery($request)
+            ->whereDate('inicio', '>=', $dateFrom)
+            ->whereDate('inicio', '<=', $dateTo);
         if (!empty($filters['profesional_id'])) $query->where('profesional_id', $filters['profesional_id']);
         if (!empty($filters['servicio_id'])) $query->where('servicio_id', $filters['servicio_id']);
         $perPage = (int) ($filters['perPage'] ?? 10);
@@ -288,7 +300,34 @@ class ClinicaController extends Controller
         $profesionalFiltrado = !empty($filters['profesional_id'])
             ? $profesionales->firstWhere('id', (int) $filters['profesional_id'])
             : null;
-        return view('clinica.citas', compact('rows', 'pacientes', 'profesionales', 'servicios', 'date', 'profesionalFiltrado', 'perPage'));
+        return view('clinica.citas', compact('rows', 'pacientes', 'profesionales', 'servicios', 'dateFrom', 'dateTo', 'profesionalFiltrado', 'perPage'));
+    }
+
+    public function createCita(Request $request)
+    {
+        $branch = $this->sucursal($request);
+        $filters = $request->validate(['fecha' => 'nullable|date', 'origen' => 'nullable|in:calendario,listado']);
+        $date = $filters['fecha'] ?? now()->toDateString();
+        $origen = $filters['origen'] ?? 'listado';
+        $redirectUrl = $origen === 'calendario'
+            ? route('calendario-citas.index')
+            : route('citas.index', ['fecha' => $date]);
+        $pacientes = PacienteClinico::where('sucursal_id', $branch)->orderBy('nombres')->get();
+        $profesionales = ProfesionalClinico::where('sucursal_id', $branch)->where('activo', true)->orderBy('nombres')->get();
+        $servicios = ServicioClinico::where('sucursal_id', $branch)->where('activo', true)->orderBy('nombre')->get();
+        return view('clinica.citas.create', compact('date', 'origen', 'redirectUrl', 'pacientes', 'profesionales', 'servicios'));
+    }
+
+    public function editCita(Request $request, int $id)
+    {
+        $cita = $this->citaQuery($request)->findOrFail($id);
+        return view('clinica.citas.edit', compact('cita'));
+    }
+
+    public function showCita(Request $request, int $id)
+    {
+        $cita = $this->citaQuery($request)->findOrFail($id);
+        return view('clinica.citas.show', compact('cita'));
     }
 
     public function autocompletePacientes(Request $request)
@@ -369,9 +408,12 @@ class ClinicaController extends Controller
             'profesional_id' => ['required', 'integer', Rule::exists('profesional_clinico', 'id')->where('sucursal_id', $branch)->where('activo', true)],
             'servicio_id' => ['required', 'integer', Rule::exists('servicio_clinico', 'id')->where('sucursal_id', $branch)->where('activo', true)],
             'inicio' => 'required|date|after_or_equal:now', 'motivo' => 'nullable|string|max:1000', 'notas' => 'nullable|string|max:2000',
+            'origen' => 'nullable|in:calendario,listado',
         ], [
             'inicio.after_or_equal' => 'La fecha y hora de la cita debe ser igual o posterior al momento actual.',
         ]);
+        $origen = $data['origen'] ?? 'listado';
+        unset($data['origen']);
         $service = $this->servicioParaProfesional($branch, (int) $data['profesional_id'], (int) $data['servicio_id']);
         $start = Carbon::parse($data['inicio']);
         $end = $start->copy()->addMinutes((int) $service->duracion_minutos);
@@ -386,14 +428,17 @@ class ClinicaController extends Controller
             }
             CitaClinica::create($data + ['sucursal_id' => $branch, 'inicio' => $start, 'fin' => $end, 'estado' => 'RESERVADA']);
         });
+        $redirectUrl = $origen === 'calendario'
+            ? route('calendario-citas.index')
+            : route('citas.index', ['fecha' => $start->toDateString()]);
         if ($request->expectsJson()) {
             return response()->json([
                 'success' => true,
                 'message' => 'Cita reservada correctamente.',
-                'redirect_url' => route('citas.index', ['fecha' => $start->toDateString()]),
+                'redirect_url' => $redirectUrl,
             ]);
         }
-        return redirect()->route('citas.index', ['fecha' => $start->toDateString()])->with('success', 'Cita reservada.');
+        return redirect()->to($redirectUrl)->with('success', 'Cita reservada.');
     }
 
     public function disponibilidad(Request $request)
@@ -460,7 +505,15 @@ class ClinicaController extends Controller
             }
         }
 
-        return response()->json(['fecha' => $date->toDateString(), 'duracion_minutos' => $duration, 'horarios' => $slots]);
+        return response()->json([
+            'fecha' => $date->toDateString(),
+            'duracion_minutos' => $duration,
+            'ventanas' => $windows->map(fn ($window) => [
+                'inicio' => substr((string) $window->hora_inicio, 0, 5),
+                'fin' => substr((string) $window->hora_fin, 0, 5),
+            ])->values(),
+            'horarios' => $slots,
+        ]);
     }
 
     public function estado(Request $request, int $id)
@@ -531,6 +584,7 @@ class ClinicaController extends Controller
             'dia_semana' => 'nullable|integer|between:1,7',
             'activo' => 'nullable|in:1,0',
             'perPage' => 'nullable|integer|in:10,25,50,100',
+            'vista' => 'nullable|in:table,calendar',
         ]);
         $query = HorarioProfesionalClinico::with('profesional')->where('sucursal_id', $branch);
         if (!empty($filters['profesional_id'])) $query->where('profesional_id', $filters['profesional_id']);
@@ -549,10 +603,26 @@ class ClinicaController extends Controller
         }
         $calendarRows = (clone $query)->orderBy('dia_semana')->orderBy('hora_inicio')
             ->with('profesional')->get();
+        $calendarEvents = $calendarRows->map(fn ($slot) => [
+            'id' => (string) $slot->id,
+            'title' => trim(($slot->profesional?->nombres ?? '').' '.($slot->profesional?->apellidos ?? '')) ?: 'Profesional',
+            'daysOfWeek' => [(int) $slot->dia_semana === 7 ? 0 : (int) $slot->dia_semana],
+            'startTime' => substr((string) $slot->hora_inicio, 0, 8),
+            'endTime' => substr((string) $slot->hora_fin, 0, 8),
+            'backgroundColor' => $slot->activo ? '#168379' : '#8591a5',
+            'borderColor' => $slot->activo ? '#168379' : '#8591a5',
+            'textColor' => '#ffffff',
+            'extendedProps' => [
+                'especialidad' => $slot->profesional?->especialidad ?: 'Especialidad no registrada',
+                'activo' => (bool) $slot->activo,
+                'profesional_id' => $slot->profesional_id,
+            ],
+        ])->values();
+        $vista = $filters['vista'] ?? 'table';
         $perPage = (int) ($filters['perPage'] ?? 10);
         $rows = $query->orderBy('profesional_id')->orderBy('dia_semana')->orderBy('hora_inicio')
             ->paginate($perPage)->withQueryString();
-        return view('clinica.horarios', compact('profesionales', 'rows', 'filters', 'perPage', 'calendarRows'));
+        return view('clinica.horarios', compact('profesionales', 'rows', 'filters', 'perPage', 'calendarRows', 'calendarEvents', 'vista'));
     }
 
     public function guardarHorario(Request $request)
@@ -656,9 +726,10 @@ class ClinicaController extends Controller
     {
         $branch = $this->sucursal($request);
         [$from, $to] = $this->rangoReporteCitas($request);
+        $filters = $this->validarFiltrosReporteCitas($request);
         $profesionales = ProfesionalClinico::where('sucursal_id', $branch)->where('activo', true)->orderBy('nombres')->get();
         $servicios = ServicioClinico::where('sucursal_id', $branch)->where('activo', true)->orderBy('nombre')->get();
-        return view('clinica.reporte', compact('from', 'to', 'profesionales', 'servicios'));
+        return view('clinica.reporte', compact('from', 'to', 'filters', 'profesionales', 'servicios'));
     }
 
     public function exportarReporteCitas(Request $request, string $reporte, string $formato)
@@ -674,7 +745,8 @@ class ClinicaController extends Controller
         abort_unless(isset($titles[$reporte]), 404);
 
         [$from, $to] = $this->rangoReporteCitas($request);
-        $citas = $this->citasDelReporte($request, $from, $to)->get();
+        $filters = $this->validarFiltrosReporteCitas($request);
+        $citas = $this->citasDelReporte($request, $from, $to, $filters)->get();
         $total = $citas->count();
         $atendidas = $citas->where('estado', 'ATENDIDA')->count();
         $resumen = "Citas: {$total} | Atendidas: {$atendidas} | Periodo: ".Carbon::parse($from)->format('d/m/Y')." al ".Carbon::parse($to)->format('d/m/Y');
@@ -762,10 +834,33 @@ class ClinicaController extends Controller
         return [$filters['desde'] ?? now()->startOfMonth()->toDateString(), $filters['hasta'] ?? now()->toDateString()];
     }
 
-    private function citasDelReporte(Request $request, string $from, string $to)
+    private function validarFiltrosReporteCitas(Request $request): array
+    {
+        $branch = $this->sucursal($request);
+        return $request->validate([
+            'profesional_id' => ['nullable', 'integer', Rule::exists('profesional_clinico', 'id')->where('sucursal_id', $branch)],
+            'servicio_id' => ['nullable', 'integer', Rule::exists('servicio_clinico', 'id')->where('sucursal_id', $branch)],
+            'estado' => 'nullable|in:RESERVADA,CONFIRMADA,POSTERGADA,ATENDIDA,CANCELADA,ANULADA,NO_ASISTIO',
+            'paciente' => 'nullable|string|max:150',
+        ]);
+    }
+
+    private function citasDelReporte(Request $request, string $from, string $to, array $filters)
     {
         return $this->citaQuery($request)
             ->whereBetween('inicio', [$from.' 00:00:00', $to.' 23:59:59'])
+            ->when(!empty($filters['profesional_id']), fn ($query) => $query->where('profesional_id', $filters['profesional_id']))
+            ->when(!empty($filters['servicio_id']), fn ($query) => $query->where('servicio_id', $filters['servicio_id']))
+            ->when(!empty($filters['estado']), fn ($query) => $query->where('estado', $filters['estado']))
+            ->when(!empty($filters['paciente']), function ($query) use ($filters) {
+                $search = trim($filters['paciente']);
+                $query->whereHas('paciente', function ($patient) use ($search) {
+                    $patient->where('nombres', 'ilike', "%{$search}%")
+                        ->orWhere('apellidos', 'ilike', "%{$search}%")
+                        ->orWhere('numero_documento', 'ilike', "%{$search}%")
+                        ->orWhere('telefono', 'ilike', "%{$search}%");
+                });
+            })
             ->orderBy('inicio');
     }
 

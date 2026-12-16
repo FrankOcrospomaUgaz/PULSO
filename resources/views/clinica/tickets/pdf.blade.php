@@ -81,7 +81,7 @@
         </tr>
     </table>
 
-    <div class="section-title">Detalle de servicios</div>
+    <div class="section-title">Detalle de servicios y productos</div>
     <table class="details">
         <thead>
             <tr>
@@ -106,7 +106,7 @@
                 <tr>
                     <td class="num">{{ number_format((float) $detalle->cantidad, 2) }}</td>
                     <td>
-                        <span class="service">{{ $detalle->servicio->nombre ?? $detalle->descripcion ?? 'Servicio' }}</span>
+                        <span class="service">{{ $detalle->producto->descripcion ?? $detalle->servicio->nombre ?? $detalle->descripcion ?? 'Servicio o producto' }}</span>
                         @if($detalle->servicio?->especialidad)<div class="subtext">{{ $detalle->servicio->especialidad }}</div>@endif
                     </td>
                     <td>{{ trim(($detalle->profesional->apellidos ?? '').' '.($detalle->profesional->nombres ?? '')) ?: '—' }}</td>
