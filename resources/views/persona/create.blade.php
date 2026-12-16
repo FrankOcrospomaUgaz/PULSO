@@ -12,6 +12,9 @@
                     @if(!empty($seleccionarEnProveedor))
                         <input type="hidden" name="seleccionar_en_proveedor" value="1">
                     @endif
+                    @if(!empty($seleccionarEnProducto))
+                        <input type="hidden" name="seleccionar_en_producto" value="1">
+                    @endif
                     <input type="hidden" id="form-action-url" value="{{ route('persona.store') }}">
                     @include('persona.form')
                 </form>

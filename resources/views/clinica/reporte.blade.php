@@ -9,23 +9,19 @@
         ['key'=>'servicios', 'title'=>'Demanda por servicio', 'icon'=>'fa-solid fa-stethoscope', 'description'=>'Cantidad de citas y resultados registrados para cada servicio clínico.'],
         ['key'=>'pacientes', 'title'=>'Frecuencia de atención por paciente', 'icon'=>'fa-solid fa-hospital-user', 'description'=>'Citas por paciente, datos de contacto y fecha de su última atención.'],
     ];
+    $estadosCita = ['RESERVADA'=>'Reservada', 'CONFIRMADA'=>'Confirmada', 'POSTERGADA'=>'Postergada', 'ATENDIDA'=>'Atendida', 'CANCELADA'=>'Cancelada', 'ANULADA'=>'Anulada', 'NO_ASISTIO'=>'No asistió'];
+    $filtrosPorReporte = [
+        'citas' => ['profesional', 'servicio', 'estado', 'paciente'],
+        'asistencia' => ['profesional', 'servicio'],
+        'profesionales' => ['profesional', 'servicio'],
+        'servicios' => ['servicio', 'profesional'],
+        'pacientes' => ['paciente', 'servicio', 'profesional'],
+    ];
 @endphp
 <div class="main-body clinica-report-page">
     <div class="row" style="margin-top:0">
         <div class="col s12">
             <div class="card main-content clinica-report-container">
-                <div class="clinica-report-intro">
-                    <div>
-                        <span class="grey-text">PULSO+ · REPORTES</span>
-                        <h4>Reportes de citas y atención clínica</h4>
-                        <p class="grey-text">Elige un reporte, indica el periodo y expórtalo en PDF o Excel.</p>
-                    </div>
-                    <div class="clinica-report-nav">
-                        <a class="btn-flat" href="{{ route('pacientes.index') }}">Pacientes y contactos</a>
-                        <a class="btn-flat" href="{{ route('citas.index') }}">Agenda diaria</a>
-                    </div>
-                </div>
-
                 <div class="row without-bottom flex clinica-report-grid">
                     @foreach($reportesClinicos as $report)
                         <div class="col s12 m6">
@@ -43,6 +39,43 @@
                                                 <input id="{{ $report['key'] }}-hasta" name="hasta" type="date" value="{{ $to }}" required>
                                                 <label for="{{ $report['key'] }}-hasta" class="active">Hasta</label>
                                             </div>
+                                            @if(in_array('profesional', $filtrosPorReporte[$report['key']], true))
+                                                <div class="input-field col s12 m6">
+                                                    <select id="{{ $report['key'] }}-profesional" name="profesional_id">
+                                                        <option value="">Todos los profesionales</option>
+                                                        @foreach($profesionales as $profesional)
+                                                            <option value="{{ $profesional->id }}" @selected(($filters['profesional_id'] ?? '') == $profesional->id)>{{ $profesional->nombres }} {{ $profesional->apellidos }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                    <label for="{{ $report['key'] }}-profesional">Profesional</label>
+                                                </div>
+                                            @endif
+                                            @if(in_array('servicio', $filtrosPorReporte[$report['key']], true))
+                                                <div class="input-field col s12 m6">
+                                                    <select id="{{ $report['key'] }}-servicio" name="servicio_id">
+                                                        <option value="">Todos los servicios</option>
+                                                        @foreach($servicios as $servicio)
+                                                            <option value="{{ $servicio->id }}" @selected(($filters['servicio_id'] ?? '') == $servicio->id)>{{ $servicio->nombre }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                    <label for="{{ $report['key'] }}-servicio">Servicio</label>
+                                                </div>
+                                            @endif
+                                            @if(in_array('estado', $filtrosPorReporte[$report['key']], true))
+                                                <div class="input-field col s12 m6">
+                                                    <select id="citas-estado" name="estado">
+                                                        <option value="">Todos los estados</option>
+                                                        @foreach($estadosCita as $valor => $etiqueta)<option value="{{ $valor }}" @selected(($filters['estado'] ?? '') === $valor)>{{ $etiqueta }}</option>@endforeach
+                                                    </select>
+                                                    <label for="citas-estado">Estado de la cita</label>
+                                                </div>
+                                            @endif
+                                            @if(in_array('paciente', $filtrosPorReporte[$report['key']], true))
+                                                <div class="input-field col s12">
+                                                    <input id="{{ $report['key'] }}-paciente" name="paciente" type="search" maxlength="150" value="{{ $filters['paciente'] ?? '' }}" placeholder="Nombre, documento o teléfono">
+                                                    <label for="{{ $report['key'] }}-paciente" class="active">Paciente</label>
+                                                </div>
+                                            @endif
                                         </div>
                                     </div>
                                     <div class="card-action right-align">
@@ -61,10 +94,6 @@
 <style>
     .clinica-report-page { padding-top:20px; padding-bottom:36px; }
     .clinica-report-container { padding:24px 26px; border-radius:16px; }
-    .clinica-report-intro { display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; padding:0 18px 20px; }
-    .clinica-report-intro h4 { margin:10px 0; color:#18233f; font-weight:600; }
-    .clinica-report-intro p { margin:0; }
-    .clinica-report-nav { display:flex; flex-wrap:wrap; gap:8px; }
     .clinica-report-grid { display:flex; flex-wrap:wrap; }
     .clinica-report-grid > .col { display:flex; }
     .clinica-report-card { width:100%; display:flex; flex-direction:column; border-radius:12px; overflow:hidden; }
@@ -77,7 +106,6 @@
     .clinica-report-card .card-action .btn { border-radius:26px; margin-left:6px; font-weight:700; }
     @media(max-width:600px) {
         .clinica-report-container { padding:16px 10px; }
-        .clinica-report-intro { padding:0 12px 16px; }
         .clinica-report-card .card-action { display:flex; gap:8px; }
         .clinica-report-card .card-action .btn { flex:1; margin:0; }
     }

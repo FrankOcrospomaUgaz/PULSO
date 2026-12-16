@@ -259,10 +259,15 @@ Pasaporte
                 </div>
             @else
             @php
+                $rolProveedorId = $roles->first(fn ($rol) => mb_strtolower(trim($rol->descripcion)) === 'proveedor')?->id;
                 $selectedRoles = old('rol_id');
 
                 if (!$selectedRoles && !empty($rolesPreseleccionados ?? [])) {
                     $selectedRoles = $rolesPreseleccionados;
+                }
+
+                if (!$selectedRoles && !empty($seleccionarEnProveedor ?? false) && $rolProveedorId) {
+                    $selectedRoles = [$rolProveedorId];
                 }
 
                 if (!$selectedRoles && isset($persona) && $persona->roles) {
@@ -273,29 +278,42 @@ Pasaporte
                     $selectedRoles = [3];
                 }
 
-                $rolProveedorId = $roles->first(fn ($rol) => mb_strtolower(trim($rol->descripcion)) === 'proveedor')?->id;
                 $rolesVisibles = array_filter([3, 4, 5, 2, $rolProveedorId]);
             @endphp
-                <div class="row without-bottom" style="margin-bottom: -10px;">
-                    @foreach ($roles as $rol)
-                        @if (in_array((int) $rol->id, $rolesVisibles, true))
-                            <div class="col s12 m6 l2">
-                                <p class="without-tb left-align">
-                                    <label class="truncate" for="rol_id{{ $rol->id }}">
-                                        <input class="filled-in"
-                                            id="rol_id{{ $rol->id }}"
-                                            name="rol_id[]"
-                                            type="checkbox"
-                                            value="{{ $rol->id }}"
-                                            {{ in_array($rol->id, $selectedRoles) ? 'checked' : '' }}
-                                            @if ($rol->id == 2) onchange="toggleUsuario(this)" @endif>
-                                        <span>{{ $rol->descripcion }}</span>
-                                    </label>
-                                </p>
-                            </div>
-                        @endif
-                    @endforeach
-                </div>
+                @if (!empty($seleccionarEnProveedor ?? false) && $rolProveedorId)
+                    <input type="hidden" name="rol_id[]" value="{{ $rolProveedorId }}">
+                    <div class="row without-bottom" style="margin-bottom: -10px;">
+                        <div class="col s12 m6 l2">
+                            <p class="without-tb left-align">
+                                <label class="truncate">
+                                    <input class="filled-in" type="checkbox" checked disabled>
+                                    <span>Proveedor</span>
+                                </label>
+                            </p>
+                        </div>
+                    </div>
+                @else
+                    <div class="row without-bottom" style="margin-bottom: -10px;">
+                        @foreach ($roles as $rol)
+                            @if (in_array((int) $rol->id, $rolesVisibles, true))
+                                <div class="col s12 m6 l2">
+                                    <p class="without-tb left-align">
+                                        <label class="truncate" for="rol_id{{ $rol->id }}">
+                                            <input class="filled-in"
+                                                id="rol_id{{ $rol->id }}"
+                                                name="rol_id[]"
+                                                type="checkbox"
+                                                value="{{ $rol->id }}"
+                                                {{ in_array($rol->id, $selectedRoles) ? 'checked' : '' }}
+                                                @if ($rol->id == 2) onchange="toggleUsuario(this)" @endif>
+                                            <span>{{ $rol->descripcion }}</span>
+                                        </label>
+                                    </p>
+                                </div>
+                            @endif
+                        @endforeach
+                    </div>
+                @endif
             @endif
         @endif
     @endisset

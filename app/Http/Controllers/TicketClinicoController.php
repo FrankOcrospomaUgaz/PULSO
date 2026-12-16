@@ -24,6 +24,85 @@ class TicketClinicoController extends Controller
         return (int) $id;
     }
 
+    public function autocompleteItems(Request $request)
+    {
+        $branch = $this->sucursal($request);
+        $term = trim((string) $request->query('q', ''));
+
+        $services = ServicioClinico::where('sucursal_id', $branch)->where('activo', true)
+            ->when($term !== '', fn ($query) => $query->where(function ($query) use ($term) {
+                $query->where('nombre', 'ilike', "%{$term}%")
+                    ->orWhere('descripcion', 'ilike', "%{$term}%")
+                    ->orWhere('especialidad', 'ilike', "%{$term}%");
+            }))
+            ->orderBy('nombre')->limit(100)->get()
+            ->map(fn ($service) => [
+                'id' => $service->id,
+                'tipo' => 'SERVICIO',
+                'name' => $service->nombre,
+                'description' => $service->descripcion,
+                'price' => (float) $service->precio,
+                'specialty' => $service->especialidad,
+                'label' => 'SERVICIO · '.$service->nombre.' · '.$service->especialidad.' · S/ '.number_format((float) $service->precio, 2),
+            ]);
+
+        $products = DB::table('producto as p')
+            ->join('rel_productosucursal as r', function ($join) use ($branch) {
+                $join->on('r.producto_id', '=', 'p.id')->where('r.sucursal_id', '=', $branch);
+            })
+            ->whereNull('p.deleted_at')->whereNull('r.deleted_at')
+            ->where('r.situacion', 'A')->whereRaw('UPPER(p.clasificacion) = ?', ['BIEN'])
+            ->when($term !== '', fn ($query) => $query->where(function ($query) use ($term) {
+                $query->where('p.codigo', 'ilike', "%{$term}%")
+                    ->orWhere('p.descripcion', 'ilike', "%{$term}%");
+            }))
+            ->select('p.id', 'p.codigo', 'p.descripcion')
+            ->selectSub(function ($query) use ($branch) {
+                $query->from('listaunidad as lu')
+                    ->join('rel_listaunidadsucursal as lus', function ($join) use ($branch) {
+                        $join->on('lus.listaunidad_id', '=', 'lu.id')->where('lus.sucursal_id', '=', $branch);
+                    })
+                    ->whereColumn('lu.producto_id', 'p.id')
+                    ->whereNull('lu.deleted_at')->whereNull('lus.deleted_at')
+                    ->orderBy('lu.id')->limit(1)->select('lus.precioventa');
+            }, 'precio')
+            ->orderBy('p.descripcion')->limit(100)->get()
+            ->map(fn ($product) => [
+                'id' => $product->id,
+                'tipo' => 'PRODUCTO',
+                'name' => $product->descripcion,
+                'description' => $product->descripcion,
+                'code' => $product->codigo,
+                'price' => (float) ($product->precio ?? 0),
+                'label' => 'PRODUCTO · '.$product->codigo.' - '.$product->descripcion.' · S/ '.number_format((float) ($product->precio ?? 0), 2),
+            ]);
+
+        return response()->json($services->concat($products)->values());
+    }
+
+    private function validateProductDetails(array $details, int $branch): void
+    {
+        foreach ($details as $index => $line) {
+            $serviceId = $line['servicio_id'] ?? null;
+            $productId = $line['producto_id'] ?? null;
+            if ((bool) $serviceId === (bool) $productId) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    "detalles.{$index}.servicio_id" => 'Cada fila debe corresponder a un solo servicio o producto.',
+                ]);
+            }
+            if ($productId && !DB::table('producto as p')
+                ->join('rel_productosucursal as r', function ($join) use ($branch) {
+                    $join->on('r.producto_id', '=', 'p.id')->where('r.sucursal_id', '=', $branch);
+                })
+                ->where('p.id', $productId)->whereRaw('UPPER(p.clasificacion) = ?', ['BIEN'])
+                ->whereNull('p.deleted_at')->whereNull('r.deleted_at')->where('r.situacion', 'A')->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    "detalles.{$index}.producto_id" => 'El producto no está activo en esta sucursal.',
+                ]);
+            }
+        }
+    }
+
     public function index(Request $request)
     {
         $branch = $this->sucursal($request);
@@ -81,7 +160,7 @@ class TicketClinicoController extends Controller
     public function edit(Request $request, int $id)
     {
         $branch = $this->sucursal($request);
-        $ticket = TicketClinico::with(['detalles.servicio', 'detalles.profesional'])
+        $ticket = TicketClinico::with(['detalles.servicio', 'detalles.producto', 'detalles.profesional'])
             ->where('sucursal_id', $branch)->findOrFail($id);
         $pacientes = PacienteClinico::where('sucursal_id', $branch)->orderBy('apellidos')->orderBy('nombres')->get();
         $servicios = ServicioClinico::where('sucursal_id', $branch)->where('activo', true)->orderBy('nombre')->get();
@@ -105,6 +184,7 @@ class TicketClinicoController extends Controller
             'editar_reparticion' => 'nullable|boolean',
             'detalles' => 'required|array|min:1|max:30',
             'detalles.*.servicio_id' => ['nullable', 'integer', Rule::exists('servicio_clinico', 'id')->where('sucursal_id', $branch)->where('activo', true)->whereNull('deleted_at')],
+            'detalles.*.producto_id' => 'nullable|integer',
             'detalles.*.profesional_id' => ['nullable', 'integer', Rule::exists('profesional_clinico', 'id')->where('sucursal_id', $branch)->where('activo', true)->whereNull('deleted_at')],
             'detalles.*.descripcion' => 'required|string|max:255',
             'detalles.*.cantidad' => 'required|numeric|min:0.01|max:99999',
@@ -114,6 +194,7 @@ class TicketClinicoController extends Controller
             'detalles.*.participacion_hospital' => 'nullable|numeric|min:0|max:999999.99',
             'detalles.*.participacion_profesional' => 'nullable|numeric|min:0|max:999999.99',
         ]);
+        $this->validateProductDetails($data['detalles'], $branch);
 
         $ticket = DB::transaction(function () use ($data, $branch, $request) {
             Sucursal::whereKey($branch)->lockForUpdate()->firstOrFail();
@@ -151,7 +232,8 @@ class TicketClinicoController extends Controller
 
                 $prepared[] = [
                     'servicio_id' => $line['servicio_id'] ?? null,
-                    'profesional_id' => $line['profesional_id'] ?? null,
+                    'producto_id' => $line['producto_id'] ?? null,
+                    'profesional_id' => !empty($line['producto_id']) ? null : ($line['profesional_id'] ?? null),
                     'descripcion' => trim($line['descripcion']),
                     'cantidad' => $quantity,
                     'precio' => $price,
@@ -206,12 +288,14 @@ class TicketClinicoController extends Controller
             'plan' => 'nullable|string|max:255', 'editar_reparticion' => 'nullable|boolean',
             'detalles' => 'required|array|min:1|max:30',
             'detalles.*.servicio_id' => ['nullable', 'integer', Rule::exists('servicio_clinico', 'id')->where('sucursal_id', $branch)->where('activo', true)->whereNull('deleted_at')],
+            'detalles.*.producto_id' => 'nullable|integer',
             'detalles.*.profesional_id' => ['nullable', 'integer', Rule::exists('profesional_clinico', 'id')->where('sucursal_id', $branch)->where('activo', true)->whereNull('deleted_at')],
             'detalles.*.descripcion' => 'required|string|max:255',
             'detalles.*.cantidad' => 'required|numeric|min:0.01|max:99999', 'detalles.*.precio' => 'required|numeric|min:0|max:999999.99',
             'detalles.*.descuento_tipo' => 'required|in:PORCENTAJE,MONTO', 'detalles.*.descuento' => 'nullable|numeric|min:0|max:999999.99',
             'detalles.*.participacion_hospital' => 'nullable|numeric|min:0|max:999999.99', 'detalles.*.participacion_profesional' => 'nullable|numeric|min:0|max:999999.99',
         ]);
+        $this->validateProductDetails($data['detalles'], $branch);
 
         $userId = $request->user()->id;
         DB::transaction(function () use ($ticket, $data, $branch, $userId) {
@@ -234,7 +318,7 @@ class TicketClinicoController extends Controller
                     $professional = ProfesionalClinico::where('sucursal_id', $branch)->where('activo', true)->findOrFail($line['profesional_id']);
                     if (Str::lower(Str::ascii(trim($service->especialidad ?? ''))) !== Str::lower(Str::ascii(trim($professional->especialidad)))) throw \Illuminate\Validation\ValidationException::withMessages(['detalles' => 'El servicio seleccionado no corresponde a la especialidad del profesional.']);
                 }
-                $prepared[] = ['servicio_id' => $line['servicio_id'] ?? null, 'profesional_id' => $line['profesional_id'] ?? null, 'descripcion' => trim($line['descripcion']), 'cantidad' => $quantity, 'precio' => $price, 'descuento_tipo' => $line['descuento_tipo'], 'descuento' => $discount, 'participacion_hospital' => $hospital, 'participacion_profesional' => $professionalShare, 'subtotal' => $subtotal];
+                $prepared[] = ['servicio_id' => $line['servicio_id'] ?? null, 'producto_id' => $line['producto_id'] ?? null, 'profesional_id' => !empty($line['producto_id']) ? null : ($line['profesional_id'] ?? null), 'descripcion' => trim($line['descripcion']), 'cantidad' => $quantity, 'precio' => $price, 'descuento_tipo' => $line['descuento_tipo'], 'descuento' => $discount, 'participacion_hospital' => $hospital, 'participacion_profesional' => $professionalShare, 'subtotal' => $subtotal];
                 $total += $subtotal;
             }
             $ticket->update(['usuario_id' => $userId, 'fecha' => $data['fecha'], 'fecha_atencion' => $data['fecha_atencion'], 'paciente_id' => $data['paciente_id'], 'tipo_paciente' => $data['tipo_paciente'], 'condicion' => $data['condicion'], 'plan' => $data['plan'] ?? null, 'editar_reparticion' => true, 'total' => round($total, 2)]);
@@ -265,7 +349,7 @@ class TicketClinicoController extends Controller
 
     public function show(Request $request, int $id)
     {
-        $ticket = TicketClinico::with(['sucursal', 'paciente', 'detalles.servicio', 'detalles.profesional'])
+        $ticket = TicketClinico::with(['sucursal', 'paciente', 'detalles.servicio', 'detalles.producto', 'detalles.profesional'])
             ->where('sucursal_id', $this->sucursal($request))->findOrFail($id);
         return view('clinica.tickets.show', compact('ticket'));
     }
@@ -277,6 +361,7 @@ class TicketClinicoController extends Controller
             'paciente',
             'usuario',
             'detalles.servicio',
+            'detalles.producto',
             'detalles.profesional',
         ])->where('sucursal_id', $this->sucursal($request))->findOrFail($id);
 

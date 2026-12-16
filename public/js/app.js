@@ -7109,46 +7109,7 @@ function inicializarCalendarioClinico(contenedor = document) {
         return;
     }
 
-    const modal = contenedor.querySelector('#clinica-cita-modal') || document.getElementById('clinica-cita-modal');
-    const modalInstance = modal && window.M?.Modal
-        ? (M.Modal.getInstance(modal) || M.Modal.init(modal, { preventScrolling: true }))
-        : null;
-    const estadoLabels = {
-        RESERVADA: 'Reservada', CONFIRMADA: 'Confirmada', ATENDIDA: 'Atendida',
-        CANCELADA: 'Cancelada', ANULADA: 'Anulada', NO_ASISTIO: 'No asistió', POSTERGADA: 'Postergada',
-    };
-    const setText = (id, value, empty = 'No especificado') => {
-        const element = modal?.querySelector(`#${id}`);
-        if (element) element.textContent = value || empty;
-    };
-    const estadoForm = modal?.querySelector('#clinica-cita-estado-form');
-    const estadoSelect = modal?.querySelector('#clinica-cita-nuevo-estado');
-    const postergarWrap = modal?.querySelector('#clinica-cita-postergar-wrap');
-    const nuevoInicio = modal?.querySelector('#clinica-cita-nuevo-inicio');
-    const opcionesPorEstado = {
-        RESERVADA: [['CONFIRMADA', 'Confirmar cita'], ['ATENDIDA', 'Marcar como atendida'], ['CANCELADA', 'Cancelar cita'], ['NO_ASISTIO', 'Marcar que no asistió'], ['POSTERGADA', 'Postergar cita']],
-        CONFIRMADA: [['ATENDIDA', 'Marcar como atendida'], ['CANCELADA', 'Cancelar cita'], ['NO_ASISTIO', 'Marcar que no asistió'], ['POSTERGADA', 'Postergar cita']],
-        POSTERGADA: [['CONFIRMADA', 'Confirmar cita'], ['CANCELADA', 'Cancelar cita'], ['POSTERGADA', 'Cambiar fecha']],
-    };
-
-    if (estadoSelect && estadoSelect.dataset.initialized !== 'true') {
-        estadoSelect.dataset.initialized = 'true';
-        estadoSelect.addEventListener('change', () => {
-            const debePostergar = estadoSelect.value === 'POSTERGADA';
-            if (postergarWrap) postergarWrap.style.display = debePostergar ? '' : 'none';
-            if (nuevoInicio) {
-                nuevoInicio.required = debePostergar;
-                if (!debePostergar) nuevoInicio.value = '';
-            }
-        });
-    }
-    if (estadoForm && estadoForm.dataset.ajaxInitialized !== 'true') {
-        estadoForm.dataset.ajaxInitialized = 'true';
-        estadoForm.addEventListener('submit', event => {
-            event.preventDefault();
-            enviarFormularioCitasAjax(estadoForm, 'POST', modal);
-        });
-    }
+    const detailLink = contenedor.querySelector('#clinica-cita-abrir-detalle');
 
     window.calendarioClinicoInstance = new window.FullCalendar.Calendar(calendario, {
         initialView: 'timeGridWeek',
@@ -7172,43 +7133,10 @@ function inicializarCalendarioClinico(contenedor = document) {
             return { domNodes: [wrap] };
         },
         eventClick(info) {
-            if (!modal || !modalInstance) return;
+            if (!detailLink) return;
             info.jsEvent.preventDefault();
-            const event = info.event;
-            const props = event.extendedProps;
-            const dateFormatter = new Intl.DateTimeFormat('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-            const timeFormatter = new Intl.DateTimeFormat('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false });
-            const when = `${dateFormatter.format(event.start)} · ${timeFormatter.format(event.start)}${event.end ? ` a ${timeFormatter.format(event.end)}` : ''}`;
-            setText('clinica-cita-titulo', props.paciente || event.title);
-            setText('clinica-cita-fecha', when, 'Fecha sin especificar');
-            setText('clinica-cita-paciente', props.paciente);
-            setText('clinica-cita-documento', props.documento ? `Documento: ${props.documento}` : '', 'Documento no registrado');
-            setText('clinica-cita-telefono', props.telefono ? `Teléfono: ${props.telefono}` : '', 'Teléfono no registrado');
-            setText('clinica-cita-email', props.email ? `Correo: ${props.email}` : '', 'Correo no registrado');
-            setText('clinica-cita-profesional', props.profesional);
-            setText('clinica-cita-especialidad', props.especialidad, 'Especialidad no especificada');
-            setText('clinica-cita-servicio', props.servicio);
-            setText('clinica-cita-duracion', props.duracion ? `Duración: ${props.duracion} minutos` : '', 'Duración no especificada');
-            setText('clinica-cita-precio', props.precio !== null && props.precio !== undefined ? `Precio: S/ ${Number(props.precio).toFixed(2)}` : '', 'Precio no especificado');
-            setText('clinica-cita-motivo', props.motivo);
-            setText('clinica-cita-notas', props.notas);
-            const status = modal.querySelector('#clinica-cita-estado');
-            if (status) {
-                status.textContent = estadoLabels[props.estado] || props.estado || 'Sin estado';
-                status.className = `clinica-cita-status cita-estado-${String(props.estado || '').toLowerCase()}`;
-            }
-
-            if (estadoForm && estadoSelect) {
-                estadoForm.action = modal.dataset.statusUrlTemplate.replace('__ID__', event.id);
-                estadoForm.elements.notas.value = props.notas || '';
-                modal.querySelector('label[for="clinica-cita-notas-update"]')?.classList.add('active');
-                estadoSelect.replaceChildren(new Option('Selecciona una acción', ''));
-                (opcionesPorEstado[props.estado] || []).forEach(([value, label]) => estadoSelect.add(new Option(label, value)));
-                estadoSelect.value = '';
-                estadoSelect.dispatchEvent(new Event('change'));
-                estadoForm.style.display = opcionesPorEstado[props.estado]?.length ? '' : 'none';
-            }
-            modalInstance.open();
+            detailLink.href = detailLink.dataset.urlTemplate.replace('__ID__', info.event.id);
+            detailLink.click();
         },
         events: calendario.dataset.eventsUrl,
     });
@@ -8475,18 +8403,28 @@ function inicializarFormularioTicketClinico(contenedor = document) {
         rows.querySelectorAll('.ticket-split-cell').forEach(cell => { cell.hidden = false; });
     };
 
-    const addRow = (detail = {}) => {
-        const service = services.find(item => String(item.id) === String(detail.servicio_id || ''));
-        if (!service) return;
-        const serviceAlreadyAdded = Array.from(rows.querySelectorAll('[data-field="servicio_id"]'))
-            .some(input => String(input.value) === String(service.id));
-        if (serviceAlreadyAdded) return;
+    const addRow = (detail = {}, selectedItem = null) => {
+        const isProduct = Boolean(detail.producto_id || selectedItem?.tipo === 'PRODUCTO');
+        const service = isProduct ? null : (selectedItem || services.find(item => String(item.id) === String(detail.servicio_id || '')));
+        const item = selectedItem || service || (isProduct ? {
+            id: detail.producto_id,
+            tipo: 'PRODUCTO',
+            name: detail.producto_nombre || detail.descripcion || 'Producto',
+            description: detail.descripcion || detail.producto_nombre || 'Producto',
+            price: detail.precio || 0,
+        } : null);
+        if (!item) return;
+        const itemType = isProduct ? 'PRODUCTO' : 'SERVICIO';
+        const itemId = isProduct ? (detail.producto_id || item.id) : (detail.servicio_id || item.id);
+        const itemKey = `${itemType}-${itemId}`;
+        if (Array.from(rows.querySelectorAll('tr')).some(row => row.dataset.itemKey === itemKey)) return;
         const rowIndex = rows.querySelectorAll('tr').length;
-        const specialty = service.specialty || '';
+        const specialty = isProduct ? '' : (item.specialty || '');
         const proOptions = professionals.filter(person => !specialty || normalize(person.specialty) === normalize(specialty));
         const input = (field, value, type = 'number', extra = '') => `<input type="${type}" data-field="${field}" name="detalles[${rowIndex}][${field}]" value="${escapeHtml(value)}" ${extra}>`;
-        const serviceCell = `<span>${escapeHtml(service.name)}</span><input type="hidden" data-field="servicio_id" name="detalles[${rowIndex}][servicio_id]" value="${escapeHtml(service.id)}">`;
-        const selectedProfessional = proOptions.find(person => String(person.id) === String(detail.profesional_id || ''));
+        const description = detail.descripcion || item.description || item.name || '';
+        const serviceCell = `<span class="ticket-item-kind ${isProduct ? 'ticket-item-kind-product' : 'ticket-item-kind-service'}">${isProduct ? 'PRODUCTO' : 'SERVICIO'}</span><span>${escapeHtml(item.name || description)}</span><input type="hidden" data-field="servicio_id" name="detalles[${rowIndex}][servicio_id]" value="${isProduct ? '' : escapeHtml(itemId)}"><input type="hidden" data-field="producto_id" name="detalles[${rowIndex}][producto_id]" value="${isProduct ? escapeHtml(itemId) : ''}">`;
+        const selectedProfessional = isProduct ? null : proOptions.find(person => String(person.id) === String(detail.profesional_id || ''));
         // IDs must remain unique even when a row is removed and a new one is added
         // at the same position. Materialize uses the input ID for its dropdown ID.
         const autocompleteSuffix = `${rowIndex}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -8495,15 +8433,17 @@ function inicializarFormularioTicketClinico(contenedor = document) {
         const professionalLabel = selectedProfessional ? `${selectedProfessional.name}${selectedProfessional.specialty ? ` · ${selectedProfessional.specialty}` : ''}` : '';
         // Materialize's Autocomplete requires an .input-field container to own
         // its dropdown. Keep it marginless so the table row retains its layout.
-        const professionalField = `<div class="input-field" style="margin:0"><input type="text" id="${professionalInputId}" class="autocomplete" data-professional-autocomplete data-autocomplete-url="/autocomplete/profesionales-clinicos" data-id-target="#${professionalIdInputId}" autocomplete="off" value="${escapeHtml(professionalLabel)}"><input type="hidden" id="${professionalIdInputId}" data-field="profesional_id" name="detalles[${rowIndex}][profesional_id]" value="${escapeHtml(selectedProfessional?.id || '')}"></div>`;
+        const professionalField = isProduct ? '<span class="grey-text">No aplica</span>' : `<div class="input-field" style="margin:0"><input type="text" id="${professionalInputId}" class="autocomplete" data-professional-autocomplete data-autocomplete-url="/autocomplete/profesionales-clinicos" data-id-target="#${professionalIdInputId}" autocomplete="off" value="${escapeHtml(professionalLabel)}"><input type="hidden" id="${professionalIdInputId}" data-field="profesional_id" name="detalles[${rowIndex}][profesional_id]" value="${escapeHtml(selectedProfessional?.id || '')}"></div>`;
         const discountType = `<input type="hidden" data-field="descuento_tipo" name="detalles[${rowIndex}][descuento_tipo]" value="${escapeHtml(ticketDiscountType?.value || detail.descuento_tipo || 'PORCENTAJE')}">`;
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${serviceCell}</td><td>${professionalField}</td><td hidden>${input('descripcion', detail.descripcion || service.description || service.name || '', 'text', 'maxlength="255" required')}</td><td width="70">${input('cantidad', detail.cantidad || '1', 'number', 'min="0.01" step="0.01" required')}</td><td width="115">${input('precio', detail.precio ?? Number(service.price || 0).toFixed(2), 'number', 'min="0" step="0.01" required')}</td><td width="78">${discountType}${input('descuento', detail.descuento || '0', 'number', 'min="0" step="0.01"')}</td><td class="ticket-split-cell" width="115">${input('participacion_hospital', detail.participacion_hospital || '0', 'number', 'min="0" step="0.01"')}</td><td class="ticket-split-cell" width="125">${input('participacion_profesional', detail.participacion_profesional || '0', 'number', 'min="0" step="0.01"')}</td><td data-field="subtotal" width="125">S/ 0.00</td><td width="55"><button type="button" class="btn-flat red-text ticket-remove-detail" aria-label="Eliminar detalle"><i class="fa-solid fa-trash"></i></button></td>`;
+        tr.dataset.itemKey = itemKey;
+        tr.dataset.itemType = itemType;
+        tr.innerHTML = `<td>${serviceCell}</td><td>${professionalField}</td><td hidden>${input('descripcion', description, 'text', 'maxlength="255" required')}</td><td width="70">${input('cantidad', detail.cantidad || '1', 'number', 'min="0.01" step="0.01" required')}</td><td width="115">${input('precio', detail.precio ?? Number(item.price || 0).toFixed(2), 'number', 'min="0" step="0.01" required')}</td><td width="78">${discountType}${input('descuento', detail.descuento || '0', 'number', 'min="0" step="0.01"')}</td><td class="ticket-split-cell" width="115">${input('participacion_hospital', detail.participacion_hospital || '0', 'number', 'min="0" step="0.01"')}</td><td class="ticket-split-cell" width="125">${input('participacion_profesional', detail.participacion_profesional || '0', 'number', 'min="0" step="0.01"')}</td><td data-field="subtotal" width="125">S/ 0.00</td><td width="55"><button type="button" class="btn-flat red-text ticket-remove-detail" aria-label="Eliminar detalle"><i class="fa-solid fa-trash"></i></button></td>`;
         rows.appendChild(tr);
         tr.querySelectorAll('select').forEach(initializeSelect);
         const professionalAutocomplete = tr.querySelector('[data-professional-autocomplete]');
         const professionalId = tr.querySelector('[data-field="profesional_id"]');
-        setupRemoteAutocomplete($(professionalAutocomplete), {
+        if (professionalAutocomplete) setupRemoteAutocomplete($(professionalAutocomplete), {
             url: professionalAutocomplete.dataset.autocompleteUrl,
             minLength: 1,
             limit: 10000,
@@ -8517,7 +8457,7 @@ function inicializarFormularioTicketClinico(contenedor = document) {
                 M.Autocomplete.getInstance(professionalAutocomplete)?.close();
             },
         });
-        professionalAutocomplete.addEventListener('input', () => {
+        professionalAutocomplete?.addEventListener('input', () => {
             if (professionalAutocomplete.value.trim() !== professionalLabel) professionalId.value = '';
         });
         tr.addEventListener('input', event => updateTotal(event.target));
@@ -8531,9 +8471,8 @@ function inicializarFormularioTicketClinico(contenedor = document) {
         limit: 10000,
         showAllOnFocus: true,
         onSelect: item => {
-            const service = services.find(option => String(option.id) === String(item.id));
-            if (!service) return;
-            addRow({ servicio_id: service.id });
+            if (!['SERVICIO', 'PRODUCTO'].includes(item.tipo)) return;
+            addRow(item.tipo === 'PRODUCTO' ? { producto_id: item.id } : { servicio_id: item.id }, item);
             serviceAutocomplete.value = '';
             M.Autocomplete.getInstance(serviceAutocomplete)?.close();
             serviceAutocomplete.focus();
@@ -8635,22 +8574,24 @@ function inicializarFormularioCitaClinica(contenedor = document) {
 
             const label = document.createElement('small');
             label.className = 'grey-text';
+            const ventanas = data.ventanas || [];
             label.textContent = data.horarios.length
                 ? 'Horarios disponibles:'
-                : 'No hay horarios disponibles para esta selección.';
+                : ventanas.length
+                    ? `El profesional atiende ${ventanas.map(window => `${window.inicio}–${window.fin}`).join(' · ')}, pero no quedan turnos libres para esta fecha. Prueba con otro día.`
+                    : 'El profesional no tiene horario configurado para esta fecha.';
             availability.append(label);
 
             data.horarios.forEach(slot => {
                 const button = document.createElement('button');
                 button.type = 'button';
-                button.className = 'btn-flat';
+                button.className = 'btn-flat clinica-horario-slot';
                 button.textContent = slot.hora;
                 const slotValue = slot.inicio.slice(0, 16);
                 const selectSlot = () => {
                     start.value = slotValue;
                     availability.querySelectorAll('button[data-slot-value]').forEach(item => {
-                        item.classList.toggle('teal', item.dataset.slotValue === slotValue);
-                        item.classList.toggle('white-text', item.dataset.slotValue === slotValue);
+                        item.classList.toggle('is-selected', item.dataset.slotValue === slotValue);
                         item.setAttribute('aria-pressed', item.dataset.slotValue === slotValue ? 'true' : 'false');
                     });
                 };
@@ -8669,7 +8610,7 @@ function inicializarFormularioCitaClinica(contenedor = document) {
             }
             const selected = availability.querySelector(`button[data-slot-value="${CSS.escape(start.value)}"]`);
             if (selected) {
-                selected.classList.add('teal', 'white-text');
+                selected.classList.add('is-selected');
                 selected.setAttribute('aria-pressed', 'true');
             }
         } catch (error) {
@@ -8721,9 +8662,66 @@ function inicializarFormularioCitaClinica(contenedor = document) {
 }
 
 function inicializarAccionesCitas(contenedor = document) {
-    const filtro = contenedor.querySelector('#citas-filter-form');
+    contenedor.querySelectorAll('.cita-estado-swal').forEach(button => {
+        if (button.dataset.swalInitialized === 'true') return;
+        button.dataset.swalInitialized = 'true';
+        button.addEventListener('click', async () => {
+            if (!window.Swal) return;
+            const estado = button.dataset.estadoDestino;
+            const etiqueta = button.dataset.etiqueta || 'Actualizar cita';
+            const esPostergada = estado === 'POSTERGADA';
+            const esAnulacion = estado === 'CANCELADA';
+            if (!estado) return;
+            const fechaMinima = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+            const result = await Swal.fire({
+                title: esAnulacion ? '¿Anular esta cita?' : `¿${etiqueta}?`,
+                text: esPostergada ? 'Selecciona la nueva fecha y hora de la cita.' : `La cita cambiará de ${button.dataset.estadoActual.toLowerCase().replace('_', ' ')} a ${estado.toLowerCase().replace('_', ' ')}.`,
+                input: esPostergada ? 'datetime-local' : undefined,
+                inputAttributes: esPostergada ? { min: fechaMinima } : undefined,
+                inputValidator: esPostergada ? value => value ? undefined : 'Indica la nueva fecha y hora.' : undefined,
+                showCancelButton: true,
+                confirmButtonText: esAnulacion ? 'Sí, anular cita' : 'Sí, continuar',
+                cancelButtonText: 'Volver',
+                icon: esAnulacion ? 'warning' : 'question',
+            });
+            if (!result.isConfirmed) return;
+
+            try {
+                const body = { estado, nuevo_inicio: esPostergada ? result.value : null };
+                const response = await fetch(button.dataset.url, {
+                    method: 'PATCH',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    },
+                    body: JSON.stringify(body),
+                });
+                const payload = await response.json();
+                if (!response.ok) throw new Error(payload.errors ? Object.values(payload.errors).flat()[0] : (payload.message || 'No se pudo actualizar la cita.'));
+                await Swal.fire({ title: esAnulacion ? 'Cita anulada' : 'Cita actualizada', text: payload.message || 'Se guardó el cambio de estado.', icon: 'success', confirmButtonText: 'Aceptar' });
+                const returnUrl = button.dataset.redirectUrl || '/citas';
+                await cargarContenidoDinamicamente(returnUrl);
+            } catch (error) {
+                Swal.fire({ title: 'No se pudo actualizar', text: error.message, icon: 'error', confirmButtonText: 'Cerrar' });
+            }
+        });
+    });
+
+    const filtro = contenedor.querySelector('#clinica-crud-filter-form');
     if (filtro && filtro.dataset.ajaxInitialized !== 'true') {
         filtro.dataset.ajaxInitialized = 'true';
+        const fechaDesde = filtro.querySelector('#fecha_desde');
+        const fechaHasta = filtro.querySelector('#fecha_hasta');
+        const sincronizarRangoFechas = () => {
+            if (!fechaDesde || !fechaHasta) return;
+            fechaHasta.min = fechaDesde.value;
+            if (fechaHasta.value && fechaHasta.value < fechaDesde.value) {
+                fechaHasta.value = fechaDesde.value;
+            }
+        };
+        sincronizarRangoFechas();
+        fechaDesde?.addEventListener('change', sincronizarRangoFechas);
         filtro.addEventListener('submit', event => {
             event.preventDefault();
             const params = new URLSearchParams(new FormData(filtro));
@@ -8754,70 +8752,29 @@ function inicializarAccionesCitas(contenedor = document) {
         });
     }
 
-    inicializarActualizacionCitaModal(contenedor);
+    const updateForm = contenedor.querySelector('#clinica-cita-update-form');
+    if (updateForm && updateForm.dataset.ajaxInitialized !== 'true') {
+        updateForm.dataset.ajaxInitialized = 'true';
+        const estado = updateForm.querySelector('#clinica-update-cita-estado');
+        const fechaWrap = updateForm.querySelector('#clinica-update-cita-fecha-wrap');
+        const fecha = updateForm.querySelector('#clinica-update-cita-fecha');
+        estado?.addEventListener('change', () => {
+            const postergar = estado.value === 'POSTERGADA';
+            if (fechaWrap) fechaWrap.style.display = postergar ? '' : 'none';
+            if (fecha) {
+                fecha.required = postergar;
+                if (!postergar) fecha.value = '';
+            }
+        });
+        updateForm.addEventListener('submit', event => {
+            event.preventDefault();
+            enviarFormularioCitasAjax(updateForm, 'POST', updateForm.closest('.modal'));
+        });
+    }
+
     inicializarCrudHorariosClinicos(contenedor);
     inicializarCrudCatalogoClinico(contenedor);
     inicializarCrudAvisosClinicos(contenedor);
-}
-
-function inicializarActualizacionCitaModal(contenedor = document) {
-    const modal = contenedor.querySelector('#clinica-actualizar-cita-modal') || document.getElementById('clinica-actualizar-cita-modal');
-    const form = modal?.querySelector('#clinica-cita-update-form');
-    if (!modal || !form || !window.M?.Modal) return;
-
-    const modalInstance = M.Modal.getInstance(modal) || M.Modal.init(modal, { dismissible: true, preventScrolling: true });
-    const estadoSelect = form.querySelector('#clinica-update-cita-estado');
-    const fechaWrap = form.querySelector('#clinica-update-cita-fecha-wrap');
-    const fechaInput = form.querySelector('#clinica-update-cita-fecha');
-    const notasInput = form.querySelector('#clinica-update-cita-notas');
-    const opcionesPorEstado = {
-        RESERVADA: [['CONFIRMADA', 'Confirmar cita'], ['ATENDIDA', 'Marcar como atendida'], ['CANCELADA', 'Cancelar cita'], ['NO_ASISTIO', 'Marcar que no asistió'], ['POSTERGADA', 'Postergar cita']],
-        CONFIRMADA: [['ATENDIDA', 'Marcar como atendida'], ['CANCELADA', 'Cancelar cita'], ['NO_ASISTIO', 'Marcar que no asistió'], ['POSTERGADA', 'Postergar cita']],
-        POSTERGADA: [['CONFIRMADA', 'Confirmar cita'], ['CANCELADA', 'Cancelar cita'], ['POSTERGADA', 'Cambiar fecha']],
-    };
-
-    if (estadoSelect.dataset.initialized !== 'true') {
-        estadoSelect.dataset.initialized = 'true';
-        estadoSelect.addEventListener('change', () => {
-            const postergar = estadoSelect.value === 'POSTERGADA';
-            fechaWrap.style.display = postergar ? '' : 'none';
-            fechaInput.required = postergar;
-            if (!postergar) fechaInput.value = '';
-        });
-    }
-
-    contenedor.querySelectorAll('.cita-open-update').forEach(button => {
-        if (button.dataset.modalInitialized === 'true') return;
-        button.dataset.modalInitialized = 'true';
-        button.addEventListener('click', () => {
-            const options = opcionesPorEstado[button.dataset.estado] || [];
-            form.action = button.dataset.action;
-            form.reset();
-            estadoSelect.replaceChildren(new Option('Selecciona una acción', ''));
-            options.forEach(([value, label]) => estadoSelect.add(new Option(label, value)));
-            estadoSelect.value = '';
-            estadoSelect.dispatchEvent(new Event('change'));
-            document.getElementById('clinica-update-cita-paciente').textContent = button.dataset.paciente || 'Paciente';
-            document.getElementById('clinica-update-cita-detalle').textContent = [button.dataset.servicio, button.dataset.profesional, button.dataset.fecha].filter(Boolean).join(' · ');
-            notasInput.value = '';
-            M.textareaAutoResize(notasInput);
-            modalInstance.open();
-        });
-    });
-
-    if (form.dataset.ajaxInitialized !== 'true') {
-        form.dataset.ajaxInitialized = 'true';
-        form.addEventListener('submit', event => {
-            event.preventDefault();
-            enviarFormularioCitasAjax(form, 'POST', modal);
-        });
-    }
-
-    if (window.M?.Tooltip) {
-        contenedor.querySelectorAll('.cita-open-update.tooltipped').forEach(button => {
-            if (!M.Tooltip.getInstance(button)) M.Tooltip.init(button, { enterDelay: 150 });
-        });
-    }
 }
 
 function inicializarCrudAvisosClinicos(contenedor = document) {
@@ -8929,17 +8886,77 @@ function inicializarCrudCatalogoClinico(contenedor = document) {
     });
 }
 
+function inicializarCalendarioHorariosClinicos(contenedor = document) {
+    const element = contenedor.querySelector('#horarios-week-calendar');
+    if (!element || !window.FullCalendar || typeof window.FullCalendar.Calendar !== 'function') return;
+
+    if (window.horariosClinicosCalendarInstance?.el === element) {
+        window.horariosClinicosCalendarInstance.updateSize();
+        return;
+    }
+    window.horariosClinicosCalendarInstance?.destroy();
+
+    let events = [];
+    try { events = JSON.parse(element.dataset.events || '[]'); } catch (error) {
+        console.error('No se pudieron cargar los horarios semanales:', error);
+    }
+
+    window.horariosClinicosCalendarInstance = new window.FullCalendar.Calendar(element, {
+        initialView: 'timeGridWeek',
+        initialDate: new Date(),
+        firstDay: 1,
+        locale: 'es',
+        height: 'auto',
+        expandRows: true,
+        nowIndicator: true,
+        allDaySlot: false,
+        slotMinTime: '06:00:00',
+        slotMaxTime: '22:00:00',
+        scrollTime: '07:00:00',
+        slotDuration: '00:30:00',
+        eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+        headerToolbar: { left: 'prev,next today', center: 'title', right: 'timeGridWeek,timeGridDay,listWeek' },
+        buttonText: { today: 'Hoy', week: 'Semana', day: 'Día', list: 'Lista' },
+        events,
+        eventContent(info) {
+            const content = document.createElement('div');
+            content.className = 'horarios-fc-event';
+            const time = document.createElement('strong');
+            time.textContent = info.timeText;
+            const professional = document.createElement('span');
+            professional.textContent = info.event.title;
+            const specialty = document.createElement('small');
+            specialty.textContent = info.event.extendedProps.especialidad || '';
+            content.append(time, professional, specialty);
+            return { domNodes: [content] };
+        },
+        eventDidMount(info) {
+            info.el.style.setProperty('border-radius', '4px', 'important');
+            info.el.querySelector('.fc-event-main')?.style.setProperty('border-radius', '4px', 'important');
+        },
+        eventClick(info) {
+            info.jsEvent.preventDefault();
+            const editButton = Array.from(contenedor.querySelectorAll('.horario-edit'))
+                .find(button => button.dataset.id === String(info.event.id));
+            editButton?.click();
+        },
+    });
+    window.horariosClinicosCalendarInstance.render();
+}
+
 function inicializarCrudHorariosClinicos(contenedor = document) {
     const form = contenedor.querySelector('#horario-profesional-form');
     const modal = contenedor.querySelector('#horario-profesional-modal');
     const filterForm = contenedor.querySelector('#horario-filter-form');
     const calendarView = contenedor.querySelector('#horarios-calendar-view');
     const tableView = contenedor.querySelector('#tb-container');
+    const viewInput = filterForm?.querySelector('#horarios-vista');
     contenedor.querySelectorAll('[data-horarios-view]').forEach(button => {
         if (button.dataset.viewInitialized === 'true') return;
         button.dataset.viewInitialized = 'true';
         button.addEventListener('click', () => {
             const showCalendar = button.dataset.horariosView === 'calendar';
+            if (viewInput) viewInput.value = showCalendar ? 'calendar' : 'table';
             if (calendarView) calendarView.hidden = !showCalendar;
             if (tableView) tableView.hidden = showCalendar;
             contenedor.querySelectorAll('[data-horarios-view]').forEach(toggle => {
@@ -8947,8 +8964,14 @@ function inicializarCrudHorariosClinicos(contenedor = document) {
                 toggle.classList.toggle('is-active', active);
                 toggle.setAttribute('aria-pressed', active ? 'true' : 'false');
             });
+            if (showCalendar) requestAnimationFrame(() => inicializarCalendarioHorariosClinicos(contenedor));
         });
     });
+    if (viewInput?.value === 'calendar') {
+        if (calendarView) calendarView.hidden = false;
+        if (tableView) tableView.hidden = true;
+        requestAnimationFrame(() => inicializarCalendarioHorariosClinicos(contenedor));
+    }
     if (filterForm && filterForm.dataset.ajaxInitialized !== 'true') {
         filterForm.dataset.ajaxInitialized = 'true';
         const loadFiltered = () => {
@@ -8962,7 +8985,9 @@ function inicializarCrudHorariosClinicos(contenedor = document) {
             link.addEventListener('click', event => {
                 event.preventDefault();
                 event.stopPropagation();
-                cargarContenidoDinamicamente(link.href);
+                const url = new URL(link.href, window.location.origin);
+                if (viewInput?.value) url.searchParams.set('vista', viewInput.value);
+                cargarContenidoDinamicamente(`${url.pathname}${url.search}`);
             });
         });
     }
@@ -8988,6 +9013,7 @@ function inicializarCrudHorariosClinicos(contenedor = document) {
         method.value = 'POST';
         title.innerHTML = '<i class="fa-regular fa-clock"></i> Nuevo horario';
         input.disabled = false;
+        input.readOnly = false;
         input.value = '';
         hidden.value = '';
         const wrapper = input.closest('.clinica-selection-field');
@@ -9012,13 +9038,15 @@ function inicializarCrudHorariosClinicos(contenedor = document) {
             method.value = 'PUT';
             title.innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Editar horario';
             input.value = button.dataset.profesionalLabel || '';
-            input.disabled = true;
+            input.disabled = false;
+            input.readOnly = true;
+            input.closest('.input-field')?.querySelector('label[for="horario_profesional_autocomplete"]')?.classList.add('active');
             hidden.value = button.dataset.profesionalId || '';
             const wrapper = input.closest('.clinica-selection-field');
             const add = wrapper?.querySelector('.btn-agregar-clinico');
             const clear = wrapper?.querySelector('.clinica-autocomplete-clear');
             if (add) add.style.display = 'none';
-            if (clear) clear.style.display = 'inline-flex';
+            if (clear) clear.style.display = 'none';
             select.value = button.dataset.dia || '1';
             form.querySelector('#horario_hora_inicio').value = button.dataset.inicio || '';
             form.querySelector('#horario_hora_fin').value = button.dataset.fin || '';
@@ -9027,6 +9055,7 @@ function inicializarCrudHorariosClinicos(contenedor = document) {
             M.FormSelect.init(select);
             M.FormSelect.getInstance(activeSelect)?.destroy();
             M.FormSelect.init(activeSelect);
+            M.updateTextFields();
             instance.open();
         });
     });
@@ -9553,8 +9582,18 @@ function inicializarModal() {
         const modalBodyBeforeQuickAdd = document.getElementById('modal-body-content');
         if (clinicaQuickAddTarget && modalBodyBeforeQuickAdd) {
             const snapshot = modalBodyBeforeQuickAdd.cloneNode(true);
-            const liveFields = modalBodyBeforeQuickAdd.querySelectorAll('input, textarea, select');
-            const savedFields = snapshot.querySelectorAll('input, textarea, select');
+            // El snapshot puede incluir los wrappers visuales que Materialize
+            // agrega a los select. Se restaura cada select nativo antes de
+            // volver a inicializar la vista al regresar del alta del paciente.
+            snapshot.querySelectorAll('select').forEach(select => {
+                const wrapper = select.closest('.select-wrapper');
+                if (wrapper) wrapper.replaceWith(select);
+                select.classList.remove('initialized');
+                select.removeAttribute('style');
+            });
+            snapshot.querySelectorAll('input.select-dropdown, ul.dropdown-content.select-dropdown').forEach(control => control.remove());
+            const liveFields = modalBodyBeforeQuickAdd.querySelectorAll('input:not(.select-dropdown), textarea, select');
+            const savedFields = snapshot.querySelectorAll('input:not(.select-dropdown), textarea, select');
             liveFields.forEach((field, index) => {
                 const saved = savedFields[index];
                 if (!saved) return;
@@ -9598,6 +9637,8 @@ function inicializarModal() {
                 M.updateTextFields();
                 inicializarEtiquetasFlotantes(document.getElementById('modal-body-content'));
                 inicializarFormularioTicketClinico(document.getElementById('modal-body-content'));
+                inicializarFormularioCitaClinica(document.getElementById('modal-body-content'));
+                inicializarAccionesCitas(document.getElementById('modal-body-content'));
 
                 const modalInstance = M.Modal.getInstance(document.getElementById('modal'));
                 modalInstance.open();
@@ -9673,6 +9714,7 @@ function inicializarModal() {
     $(document).on('click', '.btn-crear-persona', function (event) {
         event.preventDefault();
         const sucursal_id = document.getElementById('sucursal_id')?.value;
+        const seleccionarEnProveedor = this.dataset.seleccionarEnProveedor === '1';
 
         Swal.fire({
             title: 'Registrar persona',
@@ -9702,7 +9744,7 @@ function inicializarModal() {
         }).then((result) => {
             if (result.isConfirmed || result.dismiss === Swal.DismissReason.cancel) {
                 const opcionSeleccionada = result.isConfirmed ? 'documento' : 'nombre';
-                const urlFormulario = `/persona/create/${sucursal_id}/CRUD?opcion=${opcionSeleccionada}`;
+                const urlFormulario = `/persona/create/${sucursal_id}/CRUD?opcion=${opcionSeleccionada}${seleccionarEnProveedor ? '&seleccionar_en_proveedor=1' : ''}`;
 
                 mostrarPantallaDeCarga();
 

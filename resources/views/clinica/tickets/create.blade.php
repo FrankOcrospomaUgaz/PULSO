@@ -3,6 +3,8 @@
     $ticket = $ticket ?? null;
     $oldDetails = old('detalles', $ticket ? $ticket->detalles->map(fn ($detail) => [
         'servicio_id' => $detail->servicio_id,
+        'producto_id' => $detail->producto_id,
+        'producto_nombre' => $detail->producto?->descripcion,
         'profesional_id' => $detail->profesional_id,
         'descripcion' => $detail->descripcion,
         'cantidad' => $detail->cantidad,
@@ -80,8 +82,8 @@
                                         <label for="ticket-condicion">Condición</label>
                                     </div>
                                     <div class="col s12 m6 l4 input-field">
-                                        <input type="text" id="ticket-service-autocomplete" class="autocomplete" data-autocomplete-url="{{ route('autocomplete.servicios-clinicos') }}" placeholder="Buscar servicio por nombre o especialidad" autocomplete="off">
-                                        <label for="ticket-service-autocomplete" class="active">Servicio</label>
+                                        <input type="text" id="ticket-service-autocomplete" class="autocomplete" data-autocomplete-url="{{ route('autocomplete.ticket-clinico-items') }}" placeholder="Buscar servicio o producto por nombre o código" autocomplete="off">
+                                        <label for="ticket-service-autocomplete" class="active">Agregar servicio o producto</label>
                                     </div>
                                 </div>
 
@@ -93,7 +95,7 @@
                                         <table class="ticket-detail-table highlight striped centered responsive-table" style="width:max-content;min-width:100%">
                                             <thead class="thead-custom">
                                                 <tr>
-                                                    <th>Servicio</th><th>Profesional</th><th hidden>Descripción</th>
+                                                    <th>Tipo / servicio o producto</th><th>Profesional</th><th hidden>Descripción</th>
                                                     <th width="70" nowrap>Cant.</th>
                                                     <th width="115" nowrap>Precio (S/)</th>
                                                     <th width="78" nowrap>DESC. <select id="ticket-descuento-tipo" class="browser-default" aria-label="Tipo de descuento" style="display:inline-block;width:42px;min-width:42px;margin:0;padding:0;color:inherit;background:transparent;border:0"><option value="PORCENTAJE">%</option><option value="MONTO">S/</option></select></th>

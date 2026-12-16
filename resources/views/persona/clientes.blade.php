@@ -33,9 +33,10 @@
                             style="margin-top:0; padding-top:0;">
                             @foreach ($operaciones as $operacion)
                                 @if ($operacion->tipo == 'Tabla')
-                                    <a href="{{ route($operacion->accion, $isProveedor && $rolProveedorId ? [$sucursal_id, 'CRUD', 'opcion' => 'documento', 'rol_id' => [$rolProveedorId]] : [$sucursal_id, 'CRUD']) }}"
+                                    <a href="{{ route($operacion->accion, $isProveedor && $rolProveedorId ? [$sucursal_id, 'CRUD', 'opcion' => 'documento', 'rol_id' => [$rolProveedorId], 'seleccionar_en_proveedor' => 1] : [$sucursal_id, 'CRUD']) }}"
                                         class="btn waves-effect waves-light btn-crear-persona {{ $operacion->color }}"
                                         data-sucursal-id="{{ $sucursal_id }}" {{-- Aquí agregamos el data-sucursal-id --}}
+                                        data-seleccionar-en-proveedor="{{ $isProveedor ? '1' : '0' }}"
                                         style="border-radius: 10px;">
                                         {!! $operacion->imagen !!} {{ $operacion->descripcion }}
                                     </a>
