@@ -343,10 +343,12 @@ class ClinicaController extends Controller
             });
         }
 
-        $items = $query->orderBy('apellidos')->orderBy('nombres')->get()
+        $items = $query->with('persona.personamaestro')->orderBy('apellidos')->orderBy('nombres')->get()
             ->map(fn ($paciente) => [
                 'id' => $paciente->id,
                 'label' => trim(($paciente->numero_documento ? $paciente->numero_documento.' - ' : '').$paciente->apellidos.' '.$paciente->nombres),
+                'persona_id' => $paciente->persona_id,
+                'persona_label' => $paciente->persona ? trim(($paciente->persona->personamaestro?->nrodoc ? $paciente->persona->personamaestro->nrodoc.' - ' : '').$paciente->persona->apellidos.' '.$paciente->persona->nombres) : '',
             ]);
 
         return response()->json($items);

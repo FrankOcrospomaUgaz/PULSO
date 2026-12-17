@@ -17,15 +17,18 @@
     $formUrl = $editing ? route('tickets.update', $ticket->id) : route('tickets.store');
     $pacienteId = old('paciente_id', $ticket?->paciente_id);
     $pacienteSeleccionado = $pacientes->firstWhere('id', $pacienteId);
+    $billeterasActivas = collect($billeteras ?? [])->filter(fn ($wallet) => Str::contains(Str::lower($wallet->descripcion), ['yape', 'plin']));
 @endphp
-<div class="main-body">
+@extends('layouts.app')
+
+@section('template_title') Tickets de atención | {{ $editing ? 'Editar' : 'Nuevo' }} @endsection
+
+@section('content')
+<div class="main-body clinica-crud-page">
+    <div class="row"><div class="col s12"><div class="card main-content">
+        <div class="card-content ticket-create-content">
     <div class="row">
         <div class="col s12">
-            <div class="card-content">
-                <p class="grey-text text-darken-3 without-tb center card-title" id="modal-title">
-                    <i class="fa-solid fa-{{ $editing ? 'pencil' : 'plus' }} left"></i>Tickets de atención | {{ $editing ? 'Editar' : 'Nuevo' }}
-                </p>
-            </div>
             <div class="card-body bg-white">
                 <div id="ticket-errors" class="card-panel red lighten-5 red-text text-darken-3" hidden></div>
                 @if($errors->any())
@@ -37,6 +40,9 @@
                         <a href="{{ route('pacientes.create') }}" class="btn-cargar-crud" data-icono="fa-solid fa-user-injured" data-titulo="Nuevo paciente">Registrar paciente</a>
                     </div>
                 @endif
+                @if(!$editing && $cajas->isEmpty())
+                    <div class="card-panel amber lighten-5">No hay una caja con turno abierto en esta sucursal. Abre un turno de caja para registrar el cobro.</div>
+                @endif
 
                 <form method="POST" action="{{ $formUrl }}" id="ticket-form" data-crud-ajax
                     data-has-patients="{{ $pacientes->isNotEmpty() ? '1' : '0' }}"
@@ -46,8 +52,8 @@
                     @csrf
                     @if($editing) @method('PUT') @endif
                     <input type="hidden" id="form-action-url" value="{{ $formUrl }}">
-                    <div class="modal-content">
-                        <div class="row without-tb" id="modal-form">
+                    <div class="ticket-page-form">
+                        <div class="row without-tb ticket-fields-grid" id="modal-form">
                             <div class="col s12">
                                 <div class="row">
                                     <div class="col s12 m6 l4 input-field">
@@ -92,7 +98,7 @@
                                 <input type="hidden" name="editar_reparticion" value="1" id="ticket-split">
                                     </div>
                                     <div class="col s12 ticket-detail-table-wrap">
-                                        <table class="ticket-detail-table highlight striped centered responsive-table" style="width:max-content;min-width:100%">
+                                        <table id="ticket-details-table" class="ticket-detail-table highlight striped centered data-table-2" style="width:100%">
                                             <thead class="thead-custom">
                                                 <tr>
                                                     <th>Tipo / servicio o producto</th><th>Profesional</th><th hidden>Descripción</th>
@@ -111,20 +117,83 @@
                                         <p>Total del ticket <strong id="ticket-total">S/ 0.00</strong></p>
                                     </div>
                                 </div>
+
+                                @if(!$editing)
+                                <div class="row ticket-billing-section">
+                                    <div class="col s12 l4 m4 ticket-document-block">
+                                        <input type="hidden" id="tipodocumento_id" name="tipodocumento_id" value="{{ old('tipodocumento_id', $tipoDocumentoPredeterminado?->id) }}">
+                                        <div class="ticket-document-options">
+                                            @foreach($tiposDocumento as $tipoDocumento)
+                                                <button type="button" data-document-id="{{ $tipoDocumento->id }}" class="btn tipodocumento {{ (string)old('tipodocumento_id', $tipoDocumentoPredeterminado?->id) === (string)$tipoDocumento->id ? 'ticket-document-selected' : '' }}" onclick="seleccionarDocumentoTicket(this)" aria-label="{{ $tipoDocumento->nombre }}">{{ Str::upper($tipoDocumento->abreviatura) }}</button>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                    @php $personaTicket = $pacienteSeleccionado?->persona; @endphp
+                                    <div class="input-field col s12 m4 clinica-selection-field ticket-billing-person">
+                                        <input type="text" id="ticket-persona-autocomplete" class="autocomplete clinica-autocomplete" data-autocomplete-url="{{ route('autocomplete.personas') }}" data-id-target="#ticket-persona-id" placeholder="Buscar persona por nombre o documento" value="{{ $personaTicket ? trim(($personaTicket->personamaestro?->nrodoc ?? '').' - '.$personaTicket->apellidos.' '.$personaTicket->nombres) : '' }}" autocomplete="off">
+                                        <input type="hidden" id="ticket-persona-id" name="persona_id" value="{{ old('persona_id', $personaTicket?->id) }}">
+                                        <a href="{{ route('cliente.create', [$branch, 'VENTA']) }}?es_principal=true" class="btn-floating teal btn-crear-cliente" data-tooltip="Crear persona" aria-label="Crear persona" title="Crear persona"><i class="fa-solid fa-plus"></i></a>
+                                        <button type="button" class="btn-floating red clinica-autocomplete-clear" data-target-input="ticket-persona-autocomplete" style="display:{{ $personaTicket ? 'inline-flex' : 'none' }}" aria-label="Quitar persona"><i class="fa-solid fa-xmark"></i></button>
+                                        <label for="ticket-persona-autocomplete" class="active">Persona para comprobante</label>
+                                    </div>
+                                    <div class="input-field col s12 m4">
+                                        <select id="caja_id" name="caja_id" required>
+                                            @foreach($cajas as $caja)<option value="{{ $caja->id }}" @selected((string)old('caja_id', $cajaSeleccionada?->id)===(string)$caja->id)>Caja {{ $caja->numero }}</option>@endforeach
+                                        </select>
+                                        <label for="caja_id">Caja</label>
+                                    </div>
+                                    <input type="hidden" id="modalidad-det_movcaja" value="reemplazar">
+                                    <input type="hidden" id="detalles_movimientos_json" name="detalles_movimientos_json" value="{{ old('detalles_movimientos_json', '[]') }}">
+                                    <input type="hidden" id="total" value="0.00">
+                                    <div class="col s12 l8 ticket-payment-toolbar">
+                                        @php
+                                            $iconosMediosPago = [1=>'fa-money-bill-wave',2=>'fa-credit-card',3=>'fa-comments-dollar',4=>'fa-piggy-bank'];
+                                            $coloresMediosPago = [1=>'green',2=>'blue',3=>'pink',4=>'orange'];
+                                        @endphp
+                                            @foreach($medio_pagos as $medioPago)
+                                            @if((int)$medioPago->id === 5 && $billeterasActivas->isNotEmpty())
+                                                @foreach($billeterasActivas as $wallet)
+                                                    @php $walletIsYape = Str::contains(Str::lower($wallet->descripcion), 'yape'); @endphp
+                                                    <button type="button" data-payment-id="5" class="btn btn-floating {{ $walletIsYape ? 'purple darken-2' : 'green' }} white-text tooltipped btn-todo-det_movcaja" data-tooltip="{{ $wallet->descripcion }}" onclick="seleccionarMedioPagoTicket(this, () => actualizarTodoDet_MovCaja(5, @js($wallet->descripcion)))">
+                                                        <img src="{{ asset($walletIsYape ? 'img/white-yape.png' : 'img/white-plin.png') }}" class="yape-icon" alt="{{ $wallet->descripcion }}">
+                                                    </button>
+                                                @endforeach
+                                            @else
+                                                <button type="button" data-payment-id="{{ $medioPago->id }}" class="btn btn-floating {{ $coloresMediosPago[$medioPago->id] ?? 'grey' }} white-text tooltipped btn-todo-det_movcaja" data-tooltip="{{ $medioPago->descripcion }}" onclick="seleccionarMedioPagoTicket(this, () => actualizarTodoDet_MovCaja({{ $medioPago->id }}))">
+                                                    <i class="fa-solid {{ $iconosMediosPago[$medioPago->id] ?? 'fa-mobile-screen-button' }}"></i>
+                                                </button>
+                                            @endif
+                                        @endforeach
+                                        <button type="button" class="btn btn-floating grey darken-3 white-text tooltipped" id="btn-reemplazar" data-tooltip="Reemplazar el medio de pago" onclick="cambiarreemplazar()"><i class="fa-solid fa-right-left"></i></button>
+                                        <button type="button" class="btn btn-floating bg-primary white-text tooltipped" id="boton-agregar" data-tooltip="Agregar medio de pago" onclick="cambiaragregar()" style="display:none"><i class="fa-solid fa-plus"></i></button>
+                                    </div>
+                                    <div class="col s12 l8 ticket-payment-table-column">
+                                        <div class="table-wrapper"><div class="table-scroll">
+                                        <table class="highlight striped centered data-table-2 ticket-payment-table" id="tabla-medios-pago" style="width:100%">
+                                            <thead class="thead-custom"><tr><th>Tipo</th><th>Monto</th><th>Medio</th><th>Detalles</th><th>Notas</th><th><button type="button" class="btn btn-small green white ticket-add-payment" onclick="cambiaragregar()" aria-label="Agregar medio de pago"><i class="material-icons">add</i></button></th></tr></thead>
+                                            <tbody id="detalle-movcaja"></tbody>
+                                        </table>
+                                        </div></div>
+                                    </div>
+                                    <div class="col s12 l4 ticket-payment-total"><i class="fa-solid fa-money-bill-wave"></i><div><label>Total</label><strong id="ticket-total-payment">S/ 0.00</strong></div></div>
+                                </div>
+                                @endif
+                                @if($editing)
+                                    <div class="card-panel blue-grey lighten-5">Comprobante asociado: {{ $ticket->venta?->movimiento?->tipodocumento?->nombre ?? 'Sin comprobante asociado' }} · La edición del ticket conserva su registro de venta y caja.</div>
+                                @endif
                             </div>
                         </div>
                     </div>
 
-                    <div class="col s12 mt20 mt-2">
-                        <div class="modal-footer">
-                            <button type="submit" class="btn waves-effect waves-light" @disabled($pacientes->isEmpty())>
-                                <i class="fa-solid fa-check left"></i>{{ $editing ? 'Actualizar ticket' : 'Registrar ticket' }}
-                            </button>
-                            <a href="#!" class="modal-close waves-effect waves-green btn-flat">Cerrar</a>
-                        </div>
+                    <div class="ticket-page-actions">
+                        <a href="{{ route('tickets.index') }}" class="btn-flat">Cancelar</a>
+                        <button type="submit" class="btn waves-effect waves-light" @disabled($pacientes->isEmpty() || (!$editing && ($cajas->isEmpty() || $medio_pagos->isEmpty() || $tiposDocumento->isEmpty())))>
+                            <i class="fa-solid fa-check left"></i>{{ $editing ? 'Actualizar ticket' : 'Registrar ticket y cobrar' }}
+                        </button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
-</div>
+</div></div></div></div>
+@endsection

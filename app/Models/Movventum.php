@@ -62,6 +62,11 @@ class Movventum extends Model
         return $this->hasMany(\App\Models\DetMovventum::class, 'movventa_id', 'id');
     }
 
+    public function ticketClinico()
+    {
+        return $this->hasOne(TicketClinico::class, 'movventa_id', 'id');
+    }
+
 public function movcaja()
 {
     return $this->hasOneThrough(
