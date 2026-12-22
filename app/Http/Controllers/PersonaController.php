@@ -572,22 +572,19 @@ public function autocompleteProveedores(Request $request)
                     'message' => 'Paciente registrado correctamente.',
                     'redirect_url' => route('pacientes.index'),
                 ]);
-            } elseif ($seleccionarEnProveedor) {
-                if ($seleccionarEnProducto) {
-                    return response()->json([
-                        'success' => true,
-                        'message' => 'Proveedor creado exitosamente.',
-                        'selection_type' => 'proveedores',
-                        'selection_item' => [
-                            'id' => $persona->id,
-                            'label' => trim(($personamaestro->nrodoc ? $personamaestro->nrodoc.' - ' : '').$persona->apellidos.' '.$persona->nombres),
-                        ],
-                    ]);
-                }
+            } elseif (
+                $seleccionarEnProveedor
+                && $rolProveedorId
+                && in_array((string) $rolProveedorId, array_map('strval', (array) $request->input('rol_id', [])), true)
+            ) {
                 return response()->json([
                     'success' => true,
                     'message' => 'Proveedor creado exitosamente.',
-                    'redirect_url' => route('proveedor.index'),
+                    'selection_type' => 'proveedores',
+                    'selection_item' => [
+                        'id' => $persona->id,
+                        'label' => trim(($personamaestro->nrodoc ? $personamaestro->nrodoc.' - ' : '').$persona->apellidos.' '.$persona->nombres),
+                    ],
                 ]);
             } elseif ($accion == 'CRUD') {
                 return response()->json([
