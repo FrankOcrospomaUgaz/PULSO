@@ -11,7 +11,12 @@ class ServicioClinico extends Model
 
     protected $table = 'servicio_clinico';
     protected $guarded = ['id', 'created_at', 'updated_at', 'deleted_at'];
-    protected $casts = ['activo' => 'boolean', 'precio' => 'decimal:2'];
+    protected $casts = [
+        'activo' => 'boolean',
+        'precio' => 'decimal:2',
+        'participacion_hospital' => 'decimal:2',
+        'participacion_profesional' => 'decimal:2',
+    ];
 
     public function citas()
     {

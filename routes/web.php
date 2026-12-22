@@ -192,7 +192,12 @@ Route::get('/conceptos-pago-por-tipo/{tipo}', [App\Http\Controllers\ConceptoPago
         Route::delete($path.'/{id}', [$controller, 'destroy'])->defaults('type', $type)->whereNumber('id')->name($type.'.destroy');
     }
     Route::get('/citas', [App\Http\Controllers\ClinicaController::class, 'citas'])->name('citas.index');
+    Route::get('/citas/create', [App\Http\Controllers\ClinicaController::class, 'createCita'])->name('citas.create');
+    Route::get('/citas/{id}/detalle', [App\Http\Controllers\ClinicaController::class, 'showCita'])->whereNumber('id')->name('citas.show');
+    Route::get('/citas/{id}/edit', [App\Http\Controllers\ClinicaController::class, 'editCita'])->whereNumber('id')->name('citas.edit');
+    Route::put('/citas/{id}', [App\Http\Controllers\ClinicaController::class, 'actualizarCita'])->whereNumber('id')->name('citas.update');
     Route::get('/tickets-clinicos', [App\Http\Controllers\TicketClinicoController::class, 'index'])->name('tickets.index');
+    Route::get('/pacientes-clinicos/{paciente}/historia', [App\Http\Controllers\TicketClinicoController::class, 'historia'])->whereNumber('paciente')->name('pacientes-clinicos.historia');
     Route::get('/tickets-clinicos/create', [App\Http\Controllers\TicketClinicoController::class, 'create'])->name('tickets.create');
     Route::post('/tickets-clinicos', [App\Http\Controllers\TicketClinicoController::class, 'store'])->name('tickets.store');
     Route::get('/tickets-clinicos/{id}/pdf', [App\Http\Controllers\TicketClinicoController::class, 'pdf'])->whereNumber('id')->name('tickets.pdf');
@@ -204,6 +209,7 @@ Route::get('/conceptos-pago-por-tipo/{tipo}', [App\Http\Controllers\ConceptoPago
     Route::get('/autocomplete/proveedores', [App\Http\Controllers\PersonaController::class, 'autocompleteProveedores'])->name('autocomplete.proveedores');
     Route::get('/autocomplete/profesionales-clinicos', [App\Http\Controllers\ClinicaController::class, 'autocompleteProfesionales'])->name('autocomplete.profesionales-clinicos');
     Route::get('/autocomplete/servicios-clinicos', [App\Http\Controllers\ClinicaController::class, 'autocompleteServicios'])->name('autocomplete.servicios-clinicos');
+    Route::get('/autocomplete/ticket-clinico-items', [App\Http\Controllers\TicketClinicoController::class, 'autocompleteItems'])->name('autocomplete.ticket-clinico-items');
     Route::get('/citas/disponibilidad', [App\Http\Controllers\ClinicaController::class, 'disponibilidad'])->name('citas.disponibilidad');
     Route::post('/citas', [App\Http\Controllers\ClinicaController::class, 'reservar'])->name('citas.store');
     Route::patch('/citas/{id}/estado', [App\Http\Controllers\ClinicaController::class, 'estado'])->whereNumber('id')->name('citas.estado');

@@ -22,4 +22,9 @@ class PacienteClinico extends Model
     {
         return $this->belongsTo(Persona::class, 'persona_id');
     }
+
+    public function atencionesClinicas()
+    {
+        return $this->hasMany(AtencionClinica::class, 'paciente_id');
+    }
 }

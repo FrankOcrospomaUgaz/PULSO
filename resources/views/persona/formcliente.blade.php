@@ -10,6 +10,9 @@
                 <form id="form" enctype="multipart/form-data">
                     @csrf
                     <input type="hidden" id="form-url" value="{{ route('persona.store') }}">
+                    @if($seleccionarEnTicket ?? false)
+                        <input type="hidden" name="seleccionar_en_ticket" value="1">
+                    @endif
                     <div class="col s12">
                         <div class="row without-bottom" style="margin-bottom: -20px;">
                             <!-- Condicionar la visibilidad de estos campos según la opción seleccionada -->

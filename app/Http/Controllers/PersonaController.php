@@ -143,6 +143,7 @@ public function autocompleteProveedores(Request $request)
         $roles = Rol::get();
         $rolesPreseleccionados = $request->query('rol_id', []);
         $seleccionarEnProveedor = $request->boolean('seleccionar_en_proveedor');
+        $seleccionarEnProducto = $request->boolean('seleccionar_en_producto');
 
         // Pasar los acompañantes a la vista
         return view('persona.create', compact(
@@ -157,6 +158,7 @@ public function autocompleteProveedores(Request $request)
             'roles',
             'rolesPreseleccionados',
             'seleccionarEnProveedor',
+            'seleccionarEnProducto',
             'opcion',
             'accion',
             'acompanantes',
@@ -178,6 +180,7 @@ public function autocompleteProveedores(Request $request)
 
         $opcion = $request->query('opcion', 'documento'); // Por defecto, 'documento'
         $movventa_id = $request->query('movventa_id');
+        $seleccionarEnTicket = $request->boolean('seleccionar_en_ticket');
 
         $ubigeoconfiguracion = RelParametrosucursal::where('sucursal_id', $sucursal_id)
         ->whereHas('parametro', function ($query) {
@@ -222,7 +225,8 @@ public function autocompleteProveedores(Request $request)
             'sucursal',
             'ubigeoconfiguracion',
             'tipo',
-            'movventa_id'
+            'movventa_id',
+            'seleccionarEnTicket'
         ));
     }
 
@@ -338,6 +342,14 @@ public function autocompleteProveedores(Request $request)
             $apellidos = $request->input('apellidos') ?? ' ';
             $accion = $request->input('accion', 'CRUD');
             $sucursal_id = $request->input('sucursal_id');
+            $seleccionarEnProveedor = $accion === 'CRUD' && $request->boolean('seleccionar_en_proveedor');
+            $seleccionarEnProducto = $seleccionarEnProveedor && $request->boolean('seleccionar_en_producto');
+            $rolProveedorId = $seleccionarEnProveedor
+                ? Rol::whereRaw('LOWER(TRIM(descripcion)) = ?', ['proveedor'])->value('id')
+                : null;
+            if ($seleccionarEnProveedor && $rolProveedorId) {
+                $request->merge(['rol_id' => [$rolProveedorId]]);
+            }
 
             // Buscar si existe un Personamaestro con el mismo nrodoc
             $personamaestro = Personamaestro::where('nrodoc', $nrodoc)->first();
@@ -442,7 +454,7 @@ public function autocompleteProveedores(Request $request)
                     );
                 }
             }
-            if ($accion == 'CRUD') {
+            if ($accion == 'CRUD' && !$seleccionarEnProveedor) {
                  // Registrar siempre el rol de Empleado
             Rolpersona::updateOrCreate(
                 ['persona_id' => $persona->id, 'rol_id' => 1, 'sucursal_id' => $sucursal_id]
@@ -507,6 +519,20 @@ public function autocompleteProveedores(Request $request)
                     'personamaestro' => $personamaestro,
                     'tipo' => $request->input('tipo', 'CLIENTE')
                 ]);
+            } elseif ($accion == 'VENTA' && $request->boolean('seleccionar_en_ticket')) {
+                $nrodocPersona = optional($personamaestro)->nrodoc;
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Cliente registrado correctamente.',
+                    'selection_type' => 'personas',
+                    'selection_item' => [
+                        'id' => $persona->id,
+                        'label' => $nrodocPersona
+                            ? "{$nrodocPersona} - {$persona->apellidos} {$persona->nombres}"
+                            : '0 - CLIENTES VARIOS',
+                    ],
+                ]);
             } elseif ($accion == 'VENTA') {
                 return response()->json([
                     'success' => true,
@@ -547,9 +573,8 @@ public function autocompleteProveedores(Request $request)
                     'redirect_url' => route('pacientes.index'),
                 ]);
             } elseif (
-                $accion == 'CRUD'
-                && $request->boolean('seleccionar_en_proveedor')
-                && ($rolProveedorId = Rol::whereRaw('LOWER(TRIM(descripcion)) = ?', ['proveedor'])->value('id'))
+                $seleccionarEnProveedor
+                && $rolProveedorId
                 && in_array((string) $rolProveedorId, array_map('strval', (array) $request->input('rol_id', [])), true)
             ) {
                 return response()->json([

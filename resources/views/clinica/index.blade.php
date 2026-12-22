@@ -62,7 +62,7 @@
                                 <table id="data-table" class="highlight striped centered" style="width:max-content;min-width:100%">
                                     <thead class="thead-custom"><tr>
                                         <th class="no-hide">No.</th>
-                                        @if($type==='servicios-clinicos')<th>Servicio</th><th>Especialidad</th><th>Duración</th><th>Precio</th><th>Estado</th>
+                                        @if($type==='servicios-clinicos')<th>Servicio</th><th>Especialidad</th><th>Duración</th><th>Precio</th><th>Hospital</th><th>Profesional</th><th>Estado</th>
                                         @elseif($type==='profesionales')<th>Profesional</th><th>Especialidad</th><th>Contacto</th><th>Estado</th>
                                         @else<th>Paciente</th><th>Documento</th><th>Fecha nac.</th><th>Contacto</th><th>Padre, madre o tutor</th>@endif
                                         <th class="no-hide">Operaciones</th>
@@ -73,6 +73,7 @@
                                                 <td>{{ $rows->firstItem()+$loop->index }}</td>
                                                 @if($type==='servicios-clinicos')
                                                     <td>{{ $row->nombre }}</td><td>{{ $row->especialidad }}</td><td>{{ $row->duracion_minutos }} min</td><td>S/ {{ number_format($row->precio,2) }}</td>
+                                                    <td>S/ {{ number_format((float) $row->participacion_hospital, 2) }}</td><td>S/ {{ number_format((float) $row->participacion_profesional, 2) }}</td>
                                                     <td><span class="new badge {{ $row->activo?'green':'red' }}" data-badge-caption="{{ $row->activo?'Activo':'Inactivo' }}"></span></td>
                                                 @elseif($type==='profesionales')
                                                     <td>{{ $row->nombres }} {{ $row->apellidos }}</td><td>{{ $row->especialidad }}</td><td>{{ $row->telefono ?: '—' }}<br>{{ $row->email ?: '' }}</td>
@@ -83,6 +84,9 @@
                                                     <td>{{ $row->tutor_nombres ?: '—' }}<br>{{ $row->tutor_telefono ?: '' }}</td>
                                                 @endif
                                                 <td style="white-space:nowrap">
+                                                    @if($type==='pacientes')
+                                                        <a href="{{ route('pacientes-clinicos.historia', $row->id) }}" class="btn-floating indigo darken-1 waves-effect waves-light btn-cargar-crud tooltipped" data-tooltip="Historia clínica" data-titulo="Historia clínica | {{ $row->nombres }} {{ $row->apellidos }}" aria-label="Historia clínica de {{ $row->nombres }}"><i class="fa-solid fa-file-medical"></i></a>
+                                                    @endif
                                                     <a href="{{ route($type.'.edit',$row->id) }}" class="btn-floating yellow darken-2 waves-effect waves-light btn-crear tooltipped" data-tooltip="Editar" aria-label="Editar">
                                                         <i class="fa-solid fa-pen-to-square"></i>
                                                     </a>
@@ -95,7 +99,7 @@
                                                 </td>
                                             </tr>
                                         @empty
-                                            <tr><td colspan="7" class="center grey-text">No hay registros para mostrar.</td></tr>
+                                            <tr><td colspan="{{ $type === 'servicios-clinicos' ? 9 : ($type === 'profesionales' ? 6 : 7) }}" class="center grey-text">No hay registros para mostrar.</td></tr>
                                         @endforelse
                                     </tbody>
                                 </table>

@@ -81,7 +81,7 @@
     <!-- Materialize JS -->
 
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/pulso-brand.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/pulso-brand.css') }}?v={{ filemtime(public_path('css/pulso-brand.css')) }}">
     <link rel="icon" type="image/jpeg" href="{{ asset('img/pulso-favicon.jpg') }}">
 
 
@@ -400,7 +400,7 @@
 
     @yield('scripts')
 
-    <script src="{{ asset('js/app.js') }}"></script>
+    <script src="{{ asset('js/app.js') }}?v={{ filemtime(public_path('js/app.js')) }}"></script>
 
 
 

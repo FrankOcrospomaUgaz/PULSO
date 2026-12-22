@@ -19,5 +19,6 @@ class TicketClinicoDetalle extends Model
 
     public function ticket() { return $this->belongsTo(TicketClinico::class, 'ticket_id'); }
     public function servicio() { return $this->belongsTo(ServicioClinico::class, 'servicio_id'); }
+    public function producto() { return $this->belongsTo(Producto::class, 'producto_id'); }
     public function profesional() { return $this->belongsTo(ProfesionalClinico::class, 'profesional_id'); }
 }

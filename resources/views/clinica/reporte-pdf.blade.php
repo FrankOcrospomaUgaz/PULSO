@@ -13,6 +13,7 @@
         th, td { border:1px solid #cbd0d6; padding:6px; vertical-align:top; }
         th { background:#343a40; color:#fff; text-align:center; }
         tr:nth-child(even) td { background:#f4f5f7; }
+        tr.professional-group td { background:#e5eaf2!important; color:#18233f; font-weight:bold; page-break-after:avoid; }
     </style>
 </head>
 <body>
@@ -26,7 +27,16 @@
         <thead><tr>@foreach($columns as $column)<th>{{ $column }}</th>@endforeach</tr></thead>
         <tbody>
             @forelse($rows as $row)
-                <tr>@foreach($row as $value)<td>{{ $value }}</td>@endforeach</tr>
+                @php
+                    $isProfessionalGroup = isset($row[0])
+                        && str_starts_with((string) $row[0], 'PROFESIONAL: ')
+                        && collect(array_slice($row, 1))->every(fn ($value) => $value === '');
+                @endphp
+                @if($isProfessionalGroup)
+                    <tr class="professional-group"><td colspan="{{ count($columns) }}">{{ $row[0] }}</td></tr>
+                @else
+                    <tr>@foreach($row as $value)<td>{{ $value }}</td>@endforeach</tr>
+                @endif
             @empty
                 <tr><td colspan="{{ count($columns) }}" style="text-align:center">No hay registros para el periodo seleccionado.</td></tr>
             @endforelse

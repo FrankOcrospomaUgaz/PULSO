@@ -16,6 +16,9 @@
                                data-titulo="Tickets de atención">
                                 <i class="fa-solid fa-arrow-left left"></i>Volver
                             </a>
+                            <a href="{{ route('pacientes-clinicos.historia', $ticket->paciente_id) }}" class="btn-flat waves-effect btn-cargar-crud" data-titulo="Historia clínica | {{ $ticket->paciente->nombres }} {{ $ticket->paciente->apellidos }}">
+                                <i class="fa-solid fa-file-medical left"></i>Historia clínica
+                            </a>
                             <button onclick="window.print()" type="button" class="btn waves-effect waves-light">
                                 <i class="fa-solid fa-print left"></i>Imprimir
                             </button>
@@ -74,7 +77,7 @@
                             <thead class="thead-custom">
                                 <tr>
                                     <th>Cant.</th>
-                                    <th>Rubro / servicio</th>
+                                    <th>Tipo / servicio o producto</th>
                                     <th>Profesional</th>
                                     <th>Precio</th>
                                     <th>Descuento</th>
@@ -87,7 +90,7 @@
                                 @foreach($ticket->detalles as $detail)
                                     <tr>
                                         <td>{{ number_format((float) $detail->cantidad, 2) }}</td>
-                                        <td>{{ $detail->servicio?->nombre ?: $detail->descripcion }}</td>
+                                        <td><span class="ticket-item-kind {{ $detail->producto_id ? 'ticket-item-kind-product' : 'ticket-item-kind-service' }}">{{ $detail->producto_id ? 'PRODUCTO' : 'SERVICIO' }}</span> {{ $detail->producto?->descripcion ?: $detail->servicio?->nombre ?: $detail->descripcion }}</td>
                                         <td>{{ $detail->profesional ? trim($detail->profesional->nombres.' '.$detail->profesional->apellidos) : '—' }}</td>
                                         <td>S/ {{ number_format((float) $detail->precio, 2) }}</td>
                                         <td>{{ $detail->descuento_tipo === 'PORCENTAJE' ? number_format((float) $detail->descuento, 2).'%' : 'S/ '.number_format((float) $detail->descuento, 2) }}</td>

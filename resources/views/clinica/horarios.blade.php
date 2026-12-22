@@ -13,11 +13,12 @@
 
                 <div class="horarios-view-switch" role="group" aria-label="Formato de horarios">
                     <span class="horarios-view-caption">Vista</span>
-                    <button type="button" class="horarios-view-button is-active" data-horarios-view="table"><i class="fa-solid fa-list"></i> Lista</button>
-                    <button type="button" class="horarios-view-button" data-horarios-view="calendar"><i class="fa-regular fa-calendar-days"></i> Calendario semanal</button>
+                    <button type="button" class="horarios-view-button {{ $vista === 'table' ? 'is-active' : '' }}" data-horarios-view="table" aria-pressed="{{ $vista === 'table' ? 'true' : 'false' }}"><i class="fa-solid fa-list"></i> Lista</button>
+                    <button type="button" class="horarios-view-button {{ $vista === 'calendar' ? 'is-active' : '' }}" data-horarios-view="calendar" aria-pressed="{{ $vista === 'calendar' ? 'true' : 'false' }}"><i class="fa-regular fa-calendar-days"></i> Calendario semanal</button>
                 </div>
 
                 <form id="horario-filter-form" method="GET" action="{{ route('horarios-clinicos.index') }}" class="row" style="display:flex;align-items:flex-end;flex-wrap:wrap;margin:0 -0.75rem 4px">
+                    <input type="hidden" id="horarios-vista" name="vista" value="{{ $vista }}">
                     <div class="input-field col s12 m6 l3">
                         <input type="text" id="horario-search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Profesional o especialidad">
                         <label for="horario-search" class="active">Buscar</label>
@@ -58,39 +59,18 @@
                     </div>
                 </form>
 
-                <div id="horarios-calendar-view" class="horarios-calendar-view" hidden>
-                    <div class="horarios-calendar-heading">
-                        <div><span class="horarios-eyebrow">DISPONIBILIDAD DEL EQUIPO</span><h5>Semana de atención</h5><p>Profesionales, especialidades y horas asignadas por día.</p></div>
-                        <span class="horarios-calendar-count"><i class="fa-solid fa-user-doctor"></i> {{ $calendarRows->where('activo', true)->pluck('profesional_id')->unique()->count() }} profesionales activos</span>
-                    </div>
-                    <div class="horarios-week-grid">
-                        @php($diasCalendario=[1=>'Lunes',2=>'Martes',3=>'Miércoles',4=>'Jueves',5=>'Viernes',6=>'Sábado',7=>'Domingo'])
-                        @foreach($diasCalendario as $day=>$dayName)
-                            @php($dayRows=$calendarRows->filter(fn($item)=>(int)$item->dia_semana === $day || ($day === 7 && (int)$item->dia_semana === 0)))
-                            <section class="horarios-day-column">
-                                <header><span>{{ $dayName }}</span><small>{{ $dayRows->where('activo', true)->count() }} {{ $dayRows->where('activo', true)->count() === 1 ? 'turno' : 'turnos' }}</small></header>
-                                <div class="horarios-day-content">
-                                    @forelse($dayRows as $slot)
-                                        @php($prof=$slot->profesional)
-                                        <article class="horario-calendar-card {{ $slot->activo ? '' : 'is-inactive' }}">
-                                            <div class="horario-card-top"><span class="horario-card-avatar"><i class="fa-solid fa-user-doctor"></i></span><span class="horario-card-status" title="{{ $slot->activo ? 'Activo' : 'Inactivo' }}"></span></div>
-                                            <strong>{{ trim(($prof?->nombres ?? '').' '.($prof?->apellidos ?? '')) ?: 'Profesional' }}</strong>
-                                            <span class="horario-card-specialty">{{ $prof?->especialidad ?: 'Especialidad no registrada' }}</span>
-                                            <span class="horario-card-hours"><i class="fa-regular fa-clock"></i> {{ substr($slot->hora_inicio,0,5) }} <b>—</b> {{ substr($slot->hora_fin,0,5) }}</span>
-                                            @if(!$slot->activo)<span class="horario-card-inactive-label">Inactivo</span>@endif
-                                            <button type="button" class="horario-card-edit horario-edit" data-id="{{ $slot->id }}" data-profesional-id="{{ $slot->profesional_id }}" data-profesional-label="{{ trim(($prof?->nombres ?? '').' '.($prof?->apellidos ?? '')).($prof?->especialidad ? ' · '.$prof->especialidad : '') }}" data-dia="{{ (int)$slot->dia_semana === 0 ? 7 : $slot->dia_semana }}" data-inicio="{{ substr($slot->hora_inicio,0,5) }}" data-fin="{{ substr($slot->hora_fin,0,5) }}" data-activo="{{ $slot->activo ? '1' : '0' }}" aria-label="Editar horario"><i class="fa-solid fa-pen"></i></button>
-                                        </article>
-                                    @empty
-                                        <div class="horarios-day-empty"><i class="fa-regular fa-calendar"></i><span>Sin horarios</span></div>
-                                    @endforelse
-                                </div>
-                            </section>
-                        @endforeach
-                    </div>
+                <div id="horarios-calendar-view" class="horarios-calendar-view" {{ $vista === 'calendar' ? '' : 'hidden' }}>
+                    <div id="horarios-week-calendar" class="horarios-week-calendar" data-events="{{ json_encode($calendarEvents, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) }}" aria-label="Calendario semanal de horarios"></div>
                     <div class="horarios-calendar-legend"><span><i class="horario-legend-dot"></i> Horario activo</span><span><i class="horario-legend-dot is-muted"></i> Horario inactivo</span><span><i class="fa-solid fa-pen"></i> Selecciona editar para modificar</span></div>
                 </div>
+                <div hidden aria-hidden="true">
+                    @foreach($calendarRows as $slot)
+                        @php($prof=$slot->profesional)
+                        <button type="button" class="horario-edit" data-id="{{ $slot->id }}" data-profesional-id="{{ $slot->profesional_id }}" data-profesional-label="{{ trim(($prof?->nombres ?? '').' '.($prof?->apellidos ?? '')).($prof?->especialidad ? ' · '.$prof->especialidad : '') }}" data-dia="{{ (int)$slot->dia_semana === 0 ? 7 : $slot->dia_semana }}" data-inicio="{{ substr($slot->hora_inicio,0,5) }}" data-fin="{{ substr($slot->hora_fin,0,5) }}" data-activo="{{ $slot->activo ? '1' : '0' }}">Editar {{ $prof?->nombres }}</button>
+                    @endforeach
+                </div>
 
-                <div id="tb-container" class="table-wrapper"><div class="table-scroll" style="overflow-x:auto">
+                <div id="tb-container" class="table-wrapper" {{ $vista === 'calendar' ? 'hidden' : '' }}><div class="table-scroll" style="overflow-x:auto">
                     <table id="data-table" class="highlight striped centered" style="width:max-content;min-width:100%">
                         <thead class="thead-custom"><tr><th>Profesional</th><th>Día</th><th>Desde</th><th>Hasta</th><th>Estado</th><th>Operaciones</th></tr></thead>
                         <tbody>
@@ -140,7 +120,7 @@
                         <input type="hidden" id="horario_profesional_id" name="profesional_id" required>
                         <a href="{{ route('profesionales.create', ['seleccionar_en_cita' => 1]) }}" class="btn-floating teal btn-crear btn-agregar-clinico" data-target-input="horario_profesional_autocomplete" aria-label="Agregar profesional" title="Agregar profesional"><i class="fa-solid fa-plus"></i></a>
                         <button type="button" class="btn-floating red clinica-autocomplete-clear" data-target-input="horario_profesional_autocomplete" style="display:none" aria-label="Deseleccionar profesional"><i class="fa-solid fa-xmark"></i></button>
-                        <label for="horario_profesional_autocomplete" class="active">Profesional</label>
+                        <label for="horario_profesional_autocomplete" class="active horario-profesional-label">Profesional</label>
                     </div>
                     <div class="input-field col s12 m6">
                         <select id="horario_dia_semana" name="dia_semana" required>@foreach([1=>'Lunes',2=>'Martes',3=>'Miércoles',4=>'Jueves',5=>'Viernes',6=>'Sábado',7=>'Domingo'] as $day=>$name)<option value="{{ $day }}">{{ $name }}</option>@endforeach</select>
