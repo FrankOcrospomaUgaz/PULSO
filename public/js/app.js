@@ -6849,8 +6849,8 @@ function enviarFormularioAjax(event) {
 
     // Priorizar la URL del formulario para que los CRUD abiertos en un modal
     // reutilicen este flujo sin depender de un ID global fuera de su alcance.
-    const actionField = event.target.querySelector('#form-action-url')
-        || document.getElementById('form-action-url');
+    const actionField = event.target.querySelector('#form-action-url, #form-url')
+        || document.querySelector('#form-action-url, #form-url');
     const url = event.target.getAttribute('action') || actionField?.value;
     if (!url) {
         event.target.dataset.ajaxSubmitting = '0';
@@ -8304,7 +8304,7 @@ function actualizarSeleccionAutocompleteClinico(inputId, item) {
     }
 
     const wrapper = input.closest('.clinica-selection-field');
-    const addButton = wrapper?.querySelector('.btn-agregar-clinico');
+    const addButton = wrapper?.querySelector('.btn-agregar-clinico, .btn-crear-cliente');
     const clearButton = wrapper?.querySelector('.clinica-autocomplete-clear');
     if (addButton) addButton.style.display = 'none';
     if (clearButton) clearButton.style.display = 'inline-flex';
@@ -8328,7 +8328,7 @@ function inicializarAutocompletesClinicos(contenedor = document) {
         });
 
         const wrapper = input.closest('.clinica-selection-field');
-        const addButton = wrapper?.querySelector('.btn-agregar-clinico');
+        const addButton = wrapper?.querySelector('.btn-agregar-clinico, .btn-crear-cliente');
         const clearButton = wrapper?.querySelector('.clinica-autocomplete-clear');
         if (hidden.value && input.value) {
             input.disabled = true;
@@ -8367,6 +8367,7 @@ function inicializarFormularioTicketClinico(contenedor = document) {
     const patientId = form.querySelector('#ticket-paciente-id');
     const submitButton = form.querySelector('[type="submit"]');
     const totalOutput = form.querySelector('#ticket-total');
+    const defaultProfessionalId = form.dataset.defaultProfessionalId || '';
     if (!rows || !serviceAutocomplete || !totalOutput) return;
 
     if (patientId && submitButton && form.dataset.hasPatients === '0') {
@@ -8424,8 +8425,9 @@ function inicializarFormularioTicketClinico(contenedor = document) {
             } else if (changedField === hospital) {
                 professional.value = (subtotal - (Number(hospital.value) || 0)).toFixed(2);
             } else if (row.dataset.splitInitialized !== '1' || ['cantidad', 'precio', 'descuento', 'descuento_tipo'].includes(changedField?.dataset?.field)) {
-                hospital.value = subtotal.toFixed(2);
-                professional.value = '0.00';
+                const hospitalShare = subtotal * (Number(row.dataset.hospitalRatio) || 0);
+                hospital.value = hospitalShare.toFixed(2);
+                professional.value = (subtotal - hospitalShare).toFixed(2);
                 row.dataset.splitInitialized = '1';
             }
         });
@@ -8437,6 +8439,9 @@ function inicializarFormularioTicketClinico(contenedor = document) {
         rows.querySelectorAll('.ticket-split-cell').forEach(cell => { cell.hidden = false; });
     };
 
+    // Keep submitted detail indexes unique even when DataTables changes the
+    // rendered row count or a row is removed before another one is added.
+    let nextDetailIndex = 0;
     const addRow = (detail = {}, selectedItem = null) => {
         const isProduct = Boolean(detail.producto_id || selectedItem?.tipo === 'PRODUCTO');
         const service = isProduct ? null : (selectedItem || services.find(item => String(item.id) === String(detail.servicio_id || '')));
@@ -8452,13 +8457,17 @@ function inicializarFormularioTicketClinico(contenedor = document) {
         const itemId = isProduct ? (detail.producto_id || item.id) : (detail.servicio_id || item.id);
         const itemKey = `${itemType}-${itemId}`;
         if (Array.from(rows.querySelectorAll('tr')).some(row => row.dataset.itemKey === itemKey)) return;
-        const rowIndex = rows.querySelectorAll('tr').length;
+        const rowIndex = nextDetailIndex++;
         const specialty = isProduct ? '' : (item.specialty || '');
-        const proOptions = professionals.filter(person => !specialty || normalize(person.specialty) === normalize(specialty));
+        const proOptions = professionals.filter(person => !specialty || !person.specialty || normalize(person.specialty) === normalize(specialty));
         const input = (field, value, type = 'number', extra = '') => `<input type="${type}" data-field="${field}" name="detalles[${rowIndex}][${field}]" value="${escapeHtml(value)}" ${extra}>`;
         const description = detail.descripcion || item.description || item.name || '';
         const serviceCell = `<span class="ticket-item-name">${escapeHtml(item.name || description)}</span><span class="ticket-item-kind ${isProduct ? 'ticket-item-kind-product' : 'ticket-item-kind-service'}">${isProduct ? 'PRODUCTO' : 'SERVICIO'}</span><input type="hidden" data-field="servicio_id" name="detalles[${rowIndex}][servicio_id]" value="${isProduct ? '' : escapeHtml(itemId)}"><input type="hidden" data-field="producto_id" name="detalles[${rowIndex}][producto_id]" value="${isProduct ? escapeHtml(itemId) : ''}">`;
-        const selectedProfessional = isProduct ? null : proOptions.find(person => String(person.id) === String(detail.profesional_id || ''));
+        const selectedProfessional = isProduct ? null : (
+            proOptions.find(person => String(person.id) === String(detail.profesional_id || ''))
+            || proOptions.find(person => String(person.id) === String(defaultProfessionalId))
+            || null
+        );
         // IDs must remain unique even when a row is removed and a new one is added
         // at the same position. Materialize uses the input ID for its dropdown ID.
         const autocompleteSuffix = `${rowIndex}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -8472,6 +8481,15 @@ function inicializarFormularioTicketClinico(contenedor = document) {
         const tr = document.createElement('tr');
         tr.dataset.itemKey = itemKey;
         tr.dataset.itemType = itemType;
+        const configuredHospital = Number(item.participacion_hospital || 0);
+        const configuredProfessional = Number(item.participacion_profesional || 0);
+        const configuredTotal = configuredHospital + configuredProfessional;
+        tr.dataset.hospitalRatio = !isProduct && configuredTotal > 0
+            ? String(configuredHospital / configuredTotal)
+            : '1';
+        if (detail.participacion_hospital !== undefined && detail.participacion_profesional !== undefined) {
+            tr.dataset.splitInitialized = '1';
+        }
         tr.innerHTML = `<td>${serviceCell}</td><td>${professionalField}</td><td hidden>${input('descripcion', description, 'text', 'maxlength="255" required')}</td><td width="70">${input('cantidad', detail.cantidad || '1', 'number', 'min="0.01" step="0.01" required')}</td><td width="115">${input('precio', detail.precio ?? Number(item.price || 0).toFixed(2), 'number', 'min="0" step="0.01" required')}</td><td width="78">${discountType}${input('descuento', detail.descuento || '0', 'number', 'min="0" step="0.01"')}</td><td class="ticket-split-cell" width="115">${input('participacion_hospital', detail.participacion_hospital || '0', 'number', 'min="0" step="0.01"')}</td><td class="ticket-split-cell" width="125">${input('participacion_profesional', detail.participacion_profesional || '0', 'number', 'min="0" step="0.01"')}</td><td data-field="subtotal" width="125">S/ 0.00</td><td width="55"><button type="button" class="btn-flat red-text ticket-remove-detail" aria-label="Eliminar detalle"><i class="fa-solid fa-trash"></i></button></td>`;
         const detailTable = window.jQuery?.fn?.DataTable && $.fn.DataTable.isDataTable('#ticket-details-table')
             ? $('#ticket-details-table').DataTable()
@@ -8569,7 +8587,7 @@ function renderPagosTicketClinico(form = document.querySelector('#ticket-form'),
     let payments = [];
     try { payments = JSON.parse(jsonField.value || '[]'); } catch (_) { payments = []; }
     if (!Array.isArray(payments)) payments = [];
-    if (ajustarImporteUnico && payments.length === 0 && total > 0) {
+    if (ajustarImporteUnico && payments.length === 0) {
         payments = [{ tipo: 'Pagado', monto: total, medio_pago: 'Efectivo', mediopago_id: 1, detalles: [], notas: '', fecha_vencimiento: '-' }];
     }
     if (ajustarImporteUnico && payments.length === 1) {
@@ -8675,6 +8693,7 @@ function inicializarFormularioCitaClinica(contenedor = document) {
             profesional_id: professional.value,
             fecha: date.value,
         });
+        if (form.dataset.citaId) params.set('cita_id', form.dataset.citaId);
         if (service.value) params.set('servicio_id', service.value);
         if (patient.value) params.set('paciente_id', patient.value);
         availability.innerHTML = '<small class="grey-text">Consultando horarios…</small>';
@@ -9722,7 +9741,8 @@ function inicializarModal() {
 
     $(document).on('click', '.btn-crear', function (event) {
         event.preventDefault();
-        const clinicaQuickAddTarget = this.classList.contains('btn-agregar-clinico')
+        const clinicaQuickAddTarget = (this.classList.contains('btn-agregar-clinico')
+            || this.classList.contains('btn-cliente-ticket'))
             ? this.dataset.targetInput
             : null;
         let ticketReturnHtml = '';
@@ -14114,6 +14134,22 @@ function registrarPersona() {
         })
         .then(data => {
             const accion = formData.get('accion') || '';
+            const clinicaTargetInput = form?.dataset?.clinicaTargetInput;
+
+            if (data.success && data.selection_item && data.selection_type && clinicaTargetInput) {
+                const targetInput = document.getElementById(clinicaTargetInput);
+                if (!targetInput) {
+                    ocultarPantallaDeCarga();
+                    mostrarMensajeError('No se encontró el campo del ticket para asignar la persona.');
+                    return;
+                }
+
+                actualizarSeleccionAutocompleteClinico(clinicaTargetInput, data.selection_item);
+                M.Modal.getInstance(document.getElementById('modal'))?.close();
+                mostrarMensajeExito(data.message || 'Persona registrada y asignada al comprobante.');
+                ocultarPantallaDeCarga();
+                return;
+            }
 
             if (data.success && data.redirect_url && accion === 'CONVERTIR') {
                 recargarContenidoModal(data.redirect_url, data.message || 'Persona registrada correctamente');

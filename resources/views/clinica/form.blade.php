@@ -45,6 +45,19 @@
                                     </div>
                                 </div>
                                 <div class="row">
+                                    <div class="input-field col s12 m6">
+                                        <input id="participacion_hospital" type="number" min="0" step="0.01" name="participacion_hospital" required value="{{ old('participacion_hospital',$row->participacion_hospital??'0.00') }}">
+                                        <label for="participacion_hospital" class="active">Precio para Hospital (S/)</label>
+                                        @error('participacion_hospital')<small class="red-text">{{ $message }}</small>@enderror
+                                    </div>
+                                    <div class="input-field col s12 m6">
+                                        <input id="participacion_profesional" type="number" min="0" step="0.01" name="participacion_profesional" required value="{{ old('participacion_profesional',$row->participacion_profesional??'0.00') }}">
+                                        <label for="participacion_profesional" class="active">Precio para Profesional (S/)</label>
+                                        @error('participacion_profesional')<small class="red-text">{{ $message }}</small>@enderror
+                                    </div>
+                                    <div class="col s12"><small class="grey-text">La suma de ambos importes debe ser igual al precio del servicio.</small></div>
+                                </div>
+                                <div class="row">
                                     <div class="input-field col s12">
                                         <textarea id="descripcion" name="descripcion" class="materialize-textarea">{{ old('descripcion',$row->descripcion??'') }}</textarea>
                                         <label for="descripcion" class="{{ old('descripcion',$row->descripcion??'') ? 'active' : '' }}">Descripción</label>
@@ -63,10 +76,20 @@
                                     <div class="input-field col s12 m3"><select id="tipo_documento" name="tipo_documento">@foreach(['DNI'=>'DNI','CE'=>'Carné de extranjería','PASAPORTE'=>'Pasaporte'] as $value=>$label)<option value="{{ $value }}" @selected(old('tipo_documento',$row->tipo_documento??'DNI')===$value)>{{ $label }}</option>@endforeach</select><label for="tipo_documento">Tipo de documento</label></div>
                                     <div class="input-field col s10 m3"><input id="numero_documento" name="numero_documento" maxlength="30" value="{{ old('numero_documento',$row->numero_documento??'') }}"><label for="numero_documento" class="{{ old('numero_documento',$row->numero_documento??'') ? 'active' : '' }}">Número de documento</label>@error('numero_documento')<small class="red-text">{{ $message }}</small>@enderror</div>
                                     <div class="col s2 m1 clinica-document-search-wrap"><button type="button" class="btn-floating waves-effect waves-light clinica-document-search" data-tooltip="Buscar datos por DNI" aria-label="Buscar datos por DNI"><i class="fa-solid fa-magnifying-glass"></i></button></div>
-                                    <div class="input-field col s12 m5"><input id="registro_profesional" name="registro_profesional" maxlength="60" value="{{ old('registro_profesional',$row->registro_profesional??'') }}"><label for="registro_profesional" class="{{ old('registro_profesional',$row->registro_profesional??'') ? 'active' : '' }}">Registro profesional</label>@error('registro_profesional')<small class="red-text">{{ $message }}</small>@enderror</div>
+                                    <div class="input-field col s12 m5"><input id="registro_profesional" name="registro_profesional" maxlength="40" value="{{ old('registro_profesional',$row->registro_profesional??'') }}"><label for="registro_profesional" class="{{ old('registro_profesional',$row->registro_profesional??'') ? 'active' : '' }}">CMP / colegiatura (opcional)</label>@error('registro_profesional')<small class="red-text">{{ $message }}</small>@enderror</div>
+                                    <div class="input-field col s12 m6"><input id="rne" name="rne" maxlength="60" value="{{ old('rne',$row->rne??'') }}"><label for="rne" class="{{ old('rne',$row->rne??'') ? 'active' : '' }}">RNE (opcional)</label>@error('rne')<small class="red-text">{{ $message }}</small>@enderror</div>
                                     <div class="input-field col s12 m6"><input id="nombres" name="nombres" required maxlength="120" value="{{ old('nombres',$row->nombres??'') }}"><label for="nombres" class="{{ old('nombres',$row->nombres??'') ? 'active' : '' }}">Nombres</label>@error('nombres')<small class="red-text">{{ $message }}</small>@enderror</div>
                                     <div class="input-field col s12 m6"><input id="apellidos" name="apellidos" required maxlength="120" value="{{ old('apellidos',$row->apellidos??'') }}"><label for="apellidos" class="{{ old('apellidos',$row->apellidos??'') ? 'active' : '' }}">Apellidos</label>@error('apellidos')<small class="red-text">{{ $message }}</small>@enderror</div>
-                                    <div class="input-field col s12 m6"><input id="especialidad" name="especialidad" required maxlength="150" value="{{ old('especialidad',$row->especialidad??'') }}"><label for="especialidad" class="{{ old('especialidad',$row->especialidad??'') ? 'active' : '' }}">Especialidad o función</label>@error('especialidad')<small class="red-text">{{ $message }}</small>@enderror</div>
+                                    <div class="input-field col s12 m6">
+                                        <select id="especialidad" name="especialidad">
+                                            <option value="" @selected(!old('especialidad',$row->especialidad??''))>Sin especialidad</option>
+                                            @foreach($especialidades ?? [] as $especialidad)
+                                                <option value="{{ $especialidad }}" @selected(old('especialidad',$row->especialidad??'') === $especialidad)>{{ $especialidad }}</option>
+                                            @endforeach
+                                        </select>
+                                        <label for="especialidad">Especialidad (opcional)</label>
+                                        @error('especialidad')<small class="red-text">{{ $message }}</small>@enderror
+                                    </div>
                                     <div class="input-field col s12 m3"><input id="telefono" name="telefono" maxlength="40" value="{{ old('telefono',$row->telefono??'') }}"><label for="telefono" class="{{ old('telefono',$row->telefono??'') ? 'active' : '' }}">Teléfono</label>@error('telefono')<small class="red-text">{{ $message }}</small>@enderror</div>
                                     <div class="input-field col s12 m3"><input id="email" type="email" name="email" maxlength="150" value="{{ old('email',$row->email??'') }}"><label for="email" class="{{ old('email',$row->email??'') ? 'active' : '' }}">Correo</label>@error('email')<small class="red-text">{{ $message }}</small>@enderror</div>
                                     <div class="col s12" style="padding-top:8px"><label><input type="checkbox" name="activo" value="1" @checked(old('activo',$row->activo??true))><span>Profesional activo</span></label></div>

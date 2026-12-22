@@ -16,6 +16,9 @@
                                data-titulo="Tickets de atención">
                                 <i class="fa-solid fa-arrow-left left"></i>Volver
                             </a>
+                            <a href="{{ route('pacientes-clinicos.historia', $ticket->paciente_id) }}" class="btn-flat waves-effect btn-cargar-crud" data-titulo="Historia clínica | {{ $ticket->paciente->nombres }} {{ $ticket->paciente->apellidos }}">
+                                <i class="fa-solid fa-file-medical left"></i>Historia clínica
+                            </a>
                             <button onclick="window.print()" type="button" class="btn waves-effect waves-light">
                                 <i class="fa-solid fa-print left"></i>Imprimir
                             </button>

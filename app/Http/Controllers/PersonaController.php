@@ -180,6 +180,7 @@ public function autocompleteProveedores(Request $request)
 
         $opcion = $request->query('opcion', 'documento'); // Por defecto, 'documento'
         $movventa_id = $request->query('movventa_id');
+        $seleccionarEnTicket = $request->boolean('seleccionar_en_ticket');
 
         $ubigeoconfiguracion = RelParametrosucursal::where('sucursal_id', $sucursal_id)
         ->whereHas('parametro', function ($query) {
@@ -224,7 +225,8 @@ public function autocompleteProveedores(Request $request)
             'sucursal',
             'ubigeoconfiguracion',
             'tipo',
-            'movventa_id'
+            'movventa_id',
+            'seleccionarEnTicket'
         ));
     }
 
@@ -516,6 +518,20 @@ public function autocompleteProveedores(Request $request)
                     'persona' => $persona,
                     'personamaestro' => $personamaestro,
                     'tipo' => $request->input('tipo', 'CLIENTE')
+                ]);
+            } elseif ($accion == 'VENTA' && $request->boolean('seleccionar_en_ticket')) {
+                $nrodocPersona = optional($personamaestro)->nrodoc;
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Cliente registrado correctamente.',
+                    'selection_type' => 'personas',
+                    'selection_item' => [
+                        'id' => $persona->id,
+                        'label' => $nrodocPersona
+                            ? "{$nrodocPersona} - {$persona->apellidos} {$persona->nombres}"
+                            : '0 - CLIENTES VARIOS',
+                    ],
                 ]);
             } elseif ($accion == 'VENTA') {
                 return response()->json([

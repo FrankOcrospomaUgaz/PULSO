@@ -1,8 +1,21 @@
 @php
     $acciones = match ($cita->estado) {
-        'RESERVADA' => ['CONFIRMADA' => 'Confirmar cita', 'ATENDIDA' => 'Marcar como atendida', 'CANCELADA' => 'Cancelar cita', 'NO_ASISTIO' => 'Marcar que no asistió', 'POSTERGADA' => 'Postergar cita'],
-        'CONFIRMADA' => ['ATENDIDA' => 'Marcar como atendida', 'CANCELADA' => 'Cancelar cita', 'NO_ASISTIO' => 'Marcar que no asistió', 'POSTERGADA' => 'Postergar cita'],
-        'POSTERGADA' => ['CONFIRMADA' => 'Confirmar cita', 'CANCELADA' => 'Cancelar cita', 'POSTERGADA' => 'Cambiar fecha'],
+        'RESERVADA' => [
+            ['estado' => 'CONFIRMADA', 'etiqueta' => 'Confirmar cita', 'color' => 'light-blue darken-1', 'icono' => 'fa-check'],
+            ['estado' => 'POSTERGADA', 'etiqueta' => 'Postergar cita', 'color' => 'amber darken-2', 'icono' => 'fa-calendar-plus'],
+            ['estado' => 'NO_ASISTIO', 'etiqueta' => 'Marcar que no asistió', 'color' => 'blue-grey darken-1', 'icono' => 'fa-user-xmark'],
+            ['estado' => 'CANCELADA', 'etiqueta' => 'Anular cita', 'color' => 'red', 'icono' => 'fa-ban'],
+        ],
+        'CONFIRMADA' => [
+            ['estado' => 'POSTERGADA', 'etiqueta' => 'Postergar cita', 'color' => 'amber darken-2', 'icono' => 'fa-calendar-plus'],
+            ['estado' => 'NO_ASISTIO', 'etiqueta' => 'Marcar que no asistió', 'color' => 'blue-grey darken-1', 'icono' => 'fa-user-xmark'],
+            ['estado' => 'CANCELADA', 'etiqueta' => 'Anular cita', 'color' => 'red', 'icono' => 'fa-ban'],
+        ],
+        'POSTERGADA' => [
+            ['estado' => 'CONFIRMADA', 'etiqueta' => 'Confirmar cita', 'color' => 'light-blue darken-1', 'icono' => 'fa-check'],
+            ['estado' => 'POSTERGADA', 'etiqueta' => 'Cambiar fecha', 'color' => 'amber darken-2', 'icono' => 'fa-calendar-plus'],
+            ['estado' => 'CANCELADA', 'etiqueta' => 'Anular cita', 'color' => 'red', 'icono' => 'fa-ban'],
+        ],
         default => [],
     };
 @endphp
@@ -29,6 +42,7 @@
                         <p><b>Documento:</b> {{ $cita->paciente->numero_documento ?: 'No registrado' }}<br>
                             <b>Teléfono:</b> {{ $cita->paciente->telefono ?: 'No registrado' }}<br>
                             <b>Correo:</b> {{ $cita->paciente->email ?: 'No registrado' }}</p>
+                        <a href="{{ route('pacientes-clinicos.historia', $cita->paciente_id) }}" class="btn-flat waves-effect btn-cargar-crud" data-titulo="Historia clínica | {{ $cita->paciente->nombres }} {{ $cita->paciente->apellidos }}"><i class="fa-solid fa-file-medical left"></i>Ver historia clínica</a>
                     </div>
                     <div class="col s12 m6">
                         <h6><i class="fa-solid fa-user-doctor"></i> Profesional</h6>
@@ -45,24 +59,18 @@
                     </div>
                 </div>
 
-                @if($acciones)
-                    <form id="clinica-cita-update-form" method="POST" action="{{ route('citas.estado', $cita->id) }}" data-redirect-url="{{ route('calendario-citas.index') }}">
-                        @csrf @method('PATCH')
-                        <h6>Actualizar cita</h6>
-                        <div class="row without-tb">
-                            <div class="input-field col s12 m6">
-                                <select id="clinica-update-cita-estado" name="estado" required><option value="" disabled selected>Selecciona una acción</option>@foreach($acciones as $valor => $etiqueta)<option value="{{ $valor }}">{{ $etiqueta }}</option>@endforeach</select>
-                                <label for="clinica-update-cita-estado">Acción</label>
-                            </div>
-                            <div id="clinica-update-cita-fecha-wrap" class="input-field col s12 m6" style="display:none">
-                                <input id="clinica-update-cita-fecha" type="datetime-local" name="nuevo_inicio" min="{{ now()->format('Y-m-d\\TH:i') }}">
-                                <label for="clinica-update-cita-fecha" class="active">Nueva fecha y hora</label>
-                            </div>
-                            <div class="input-field col s12"><textarea id="clinica-update-cita-notas" name="notas" maxlength="2000" class="materialize-textarea">{{ $cita->notas }}</textarea><label for="clinica-update-cita-notas" class="active">Notas internas (opcional)</label></div>
-                        </div>
-                        <div class="modal-footer"><button type="submit" class="btn waves-effect waves-light"><i class="fa-solid fa-check left"></i>Guardar cambios</button><a href="#!" class="modal-close btn-flat">Cerrar</a></div>
-                    </form>
-                @endif
+                <div class="modal-footer clinica-cita-modal-actions" style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap">
+                        @if($cita->estado === 'CONFIRMADA')
+                            <a href="{{ route('tickets.create', ['cita_id' => $cita->id]) }}" class="btn light-blue darken-1 waves-effect waves-light btn-cargar-crud" data-titulo="Registrar atención y cobrar" data-tooltip="Atender y cobrar"><i class="fa-solid fa-check left"></i>Atender y cobrar</a>
+                        @endif
+                        @foreach($acciones as $accion)
+                            <button type="button" class="btn {{ $accion['color'] }} waves-effect waves-light cita-estado-swal" data-url="{{ route('citas.estado', $cita->id) }}" data-redirect-url="{{ route('calendario-citas.index') }}" data-estado-actual="{{ $cita->estado }}" data-estado-destino="{{ $accion['estado'] }}" data-etiqueta="{{ $accion['etiqueta'] }}"><i class="fa-solid {{ $accion['icono'] }} left"></i>{{ $accion['etiqueta'] }}</button>
+                        @endforeach
+                        @if($cita->estado === 'ATENDIDA' && $cita->ticket?->venta)
+                            <a href="{{ route('movventa.edit', $cita->ticket->venta->id) }}" class="btn light-blue darken-1 waves-effect waves-light btn-cargar-crud" data-titulo="Movimientos de Caja | Venta" data-icono="fa-solid fa-EDIT left"><i class="fa-solid fa-file-invoice-dollar left"></i>Ver venta</a>
+                        @endif
+                        <a href="#!" class="btn-flat modal-close">Cerrar</a>
+                </div>
             </div>
         </div>
     </div>

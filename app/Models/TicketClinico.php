@@ -23,4 +23,6 @@ class TicketClinico extends Model
     public function usuario() { return $this->belongsTo(User::class, 'usuario_id'); }
     public function detalles() { return $this->hasMany(TicketClinicoDetalle::class, 'ticket_id'); }
     public function venta() { return $this->belongsTo(Movventum::class, 'movventa_id'); }
+    public function cita() { return $this->belongsTo(CitaClinica::class, 'cita_id'); }
+    public function atencionClinica() { return $this->hasOne(AtencionClinica::class, 'ticket_id'); }
 }

@@ -1,6 +1,8 @@
 @php
     $editing = $editing ?? false;
     $ticket = $ticket ?? null;
+    $cita = $cita ?? null;
+    $atencionClinica = $atencionClinica ?? null;
     $oldDetails = old('detalles', $ticket ? $ticket->detalles->map(fn ($detail) => [
         'servicio_id' => $detail->servicio_id,
         'producto_id' => $detail->producto_id,
@@ -13,9 +15,19 @@
         'descuento' => $detail->descuento,
         'participacion_hospital' => $detail->participacion_hospital,
         'participacion_profesional' => $detail->participacion_profesional,
-    ])->values()->all() : []);
+    ])->values()->all() : ($cita ? [[
+        'servicio_id' => $cita->servicio_id,
+        'profesional_id' => $cita->profesional_id,
+        'descripcion' => $cita->servicio->nombre,
+        'cantidad' => 1,
+        'precio' => $cita->servicio->precio,
+        'descuento_tipo' => 'PORCENTAJE',
+        'descuento' => 0,
+        'participacion_hospital' => $cita->servicio->participacion_hospital,
+        'participacion_profesional' => $cita->servicio->participacion_profesional,
+    ]] : []));
     $formUrl = $editing ? route('tickets.update', $ticket->id) : route('tickets.store');
-    $pacienteId = old('paciente_id', $ticket?->paciente_id);
+    $pacienteId = old('paciente_id', $ticket?->paciente_id ?? $cita?->paciente_id);
     $pacienteSeleccionado = $pacientes->firstWhere('id', $pacienteId);
     $billeterasActivas = collect($billeteras ?? [])->filter(fn ($wallet) => Str::contains(Str::lower($wallet->descripcion), ['yape', 'plin']));
 @endphp
@@ -48,20 +60,22 @@
                     data-has-patients="{{ $pacientes->isNotEmpty() ? '1' : '0' }}"
                     data-services="{{ json_encode($serviceOptions, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) }}"
                     data-professionals="{{ json_encode($professionalOptions, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) }}"
-                    data-old-details="{{ json_encode($oldDetails, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) }}">
+                    data-old-details="{{ json_encode($oldDetails, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) }}"
+                    data-default-professional-id="{{ $cita?->profesional_id ?? '' }}">
                     @csrf
                     @if($editing) @method('PUT') @endif
+                    @if($cita)<input type="hidden" name="cita_id" value="{{ $cita->id }}">@endif
                     <input type="hidden" id="form-action-url" value="{{ $formUrl }}">
                     <div class="ticket-page-form">
                         <div class="row without-tb ticket-fields-grid" id="modal-form">
                             <div class="col s12">
                                 <div class="row">
                                     <div class="col s12 m6 l4 input-field">
-                                        <input id="ticket-fecha" type="date" name="fecha" value="{{ old('fecha', $ticket?->fecha?->toDateString() ?? now()->toDateString()) }}" required>
+                                        <input id="ticket-fecha" type="date" name="fecha" value="{{ old('fecha', $ticket?->fecha?->toDateString() ?? $cita?->inicio?->toDateString() ?? now()->toDateString()) }}" required>
                                         <label for="ticket-fecha">Fecha</label>
                                     </div>
                                     <div class="col s12 m6 l4 input-field">
-                                        <input id="ticket-fecha-atencion" type="date" name="fecha_atencion" value="{{ old('fecha_atencion', $ticket?->fecha_atencion?->toDateString() ?? now()->toDateString()) }}" required>
+                                        <input id="ticket-fecha-atencion" type="date" name="fecha_atencion" value="{{ old('fecha_atencion', $ticket?->fecha_atencion?->toDateString() ?? $cita?->inicio?->toDateString() ?? now()->toDateString()) }}" required>
                                         <label for="ticket-fecha-atencion">Fecha de atención</label>
                                     </div>
                                     <div class="col s12 m6 l4 input-field clinica-selection-field">
@@ -118,9 +132,58 @@
                                     </div>
                                 </div>
 
+                                <section class="card-panel blue-grey lighten-5 clinica-atencion-form" aria-labelledby="clinica-atencion-title">
+                                    <h5 id="clinica-atencion-title"><i class="fa-solid fa-notes-medical left"></i>Registro clínico de la atención</h5>
+                                    <p class="grey-text text-darken-1">Estos datos forman parte de la historia clínica del paciente y se guardan vinculados a esta atención.</p>
+                                    <div class="row">
+                                        <div class="input-field col s12">
+                                            <textarea id="atencion-motivo" name="atencion[motivo_consulta]" maxlength="2000" class="materialize-textarea">{{ old('atencion.motivo_consulta', $atencionClinica?->motivo_consulta ?? $cita?->motivo) }}</textarea>
+                                            <label for="atencion-motivo" class="active">Motivo de consulta</label>
+                                        </div>
+                                        <div class="input-field col s12 m6">
+                                            <textarea id="atencion-antecedentes" name="atencion[antecedentes]" maxlength="10000" class="materialize-textarea">{{ old('atencion.antecedentes', $atencionClinica?->antecedentes) }}</textarea>
+                                            <label for="atencion-antecedentes" class="active">Antecedentes relevantes</label>
+                                        </div>
+                                        <div class="input-field col s12 m6">
+                                            <textarea id="atencion-alergias" name="atencion[alergias]" maxlength="5000" class="materialize-textarea">{{ old('atencion.alergias', $atencionClinica?->alergias) }}</textarea>
+                                            <label for="atencion-alergias" class="active">Alergias conocidas</label>
+                                        </div>
+                                        <div class="input-field col s12 m6">
+                                            <textarea id="atencion-evaluacion" name="atencion[evaluacion]" maxlength="10000" class="materialize-textarea">{{ old('atencion.evaluacion', $atencionClinica?->evaluacion) }}</textarea>
+                                            <label for="atencion-evaluacion" class="active">Evaluación / examen clínico</label>
+                                        </div>
+                                        <div class="input-field col s12 m6">
+                                            <textarea id="atencion-diagnostico" name="atencion[diagnostico]" maxlength="10000" class="materialize-textarea">{{ old('atencion.diagnostico', $atencionClinica?->diagnostico) }}</textarea>
+                                            <label for="atencion-diagnostico" class="active">Diagnóstico</label>
+                                        </div>
+                                        <div class="input-field col s12 m6">
+                                            <textarea id="atencion-tratamiento" name="atencion[tratamiento]" maxlength="10000" class="materialize-textarea">{{ old('atencion.tratamiento', $atencionClinica?->tratamiento) }}</textarea>
+                                            <label for="atencion-tratamiento" class="active">Tratamiento / procedimiento</label>
+                                        </div>
+                                        <div class="input-field col s12 m6">
+                                            <textarea id="atencion-indicaciones" name="atencion[indicaciones]" maxlength="10000" class="materialize-textarea">{{ old('atencion.indicaciones', $atencionClinica?->indicaciones) }}</textarea>
+                                            <label for="atencion-indicaciones" class="active">Indicaciones al paciente</label>
+                                        </div>
+                                        <div class="input-field col s12 m6">
+                                            <textarea id="atencion-evolucion" name="atencion[evolucion]" maxlength="10000" class="materialize-textarea">{{ old('atencion.evolucion', $atencionClinica?->evolucion) }}</textarea>
+                                            <label for="atencion-evolucion" class="active">Evolución / observaciones</label>
+                                        </div>
+                                    </div>
+                                    <h6>Signos vitales <small class="grey-text">(opcionales)</small></h6>
+                                    <div class="row">
+                                        <div class="input-field col s6 m2"><input id="atencion-pa" name="atencion[presion_arterial]" maxlength="20" value="{{ old('atencion.presion_arterial', $atencionClinica?->presion_arterial) }}"><label for="atencion-pa" class="active">Presión arterial</label></div>
+                                        <div class="input-field col s6 m2"><input id="atencion-temp" type="number" step="0.01" min="25" max="45" name="atencion[temperatura]" value="{{ old('atencion.temperatura', $atencionClinica?->temperatura) }}"><label for="atencion-temp" class="active">Temperatura °C</label></div>
+                                        <div class="input-field col s6 m2"><input id="atencion-peso" type="number" step="0.01" min="0" max="500" name="atencion[peso]" value="{{ old('atencion.peso', $atencionClinica?->peso) }}"><label for="atencion-peso" class="active">Peso kg</label></div>
+                                        <div class="input-field col s6 m2"><input id="atencion-talla" type="number" step="0.01" min="0" max="300" name="atencion[talla]" value="{{ old('atencion.talla', $atencionClinica?->talla) }}"><label for="atencion-talla" class="active">Talla cm</label></div>
+                                        <div class="input-field col s6 m2"><input id="atencion-fc" type="number" min="0" max="300" name="atencion[frecuencia_cardiaca]" value="{{ old('atencion.frecuencia_cardiaca', $atencionClinica?->frecuencia_cardiaca) }}"><label for="atencion-fc" class="active">Pulso por min.</label></div>
+                                        <div class="input-field col s6 m2"><input id="atencion-saturacion" type="number" min="0" max="100" name="atencion[saturacion_oxigeno]" value="{{ old('atencion.saturacion_oxigeno', $atencionClinica?->saturacion_oxigeno) }}"><label for="atencion-saturacion" class="active">Saturación O₂ %</label></div>
+                                        <div class="input-field col s12 m4"><input id="atencion-proxima" type="datetime-local" name="atencion[proxima_atencion_at]" value="{{ old('atencion.proxima_atencion_at', $atencionClinica?->proxima_atencion_at?->format('Y-m-d\\TH:i')) }}"><label for="atencion-proxima" class="active">Próxima atención recomendada</label></div>
+                                    </div>
+                                </section>
+
                                 @if(!$editing)
                                 <div class="row ticket-billing-section">
-                                    <div class="col s12 l4 m4 ticket-document-block">
+                                    <div class="col s12 l3 m3 ticket-document-block">
                                         <input type="hidden" id="tipodocumento_id" name="tipodocumento_id" value="{{ old('tipodocumento_id', $tipoDocumentoPredeterminado?->id) }}">
                                         <div class="ticket-document-options">
                                             @foreach($tiposDocumento as $tipoDocumento)
@@ -129,14 +192,14 @@
                                         </div>
                                     </div>
                                     @php $personaTicket = $pacienteSeleccionado?->persona; @endphp
-                                    <div class="input-field col s12 m4 clinica-selection-field ticket-billing-person">
+                                    <div class="input-field col s12 m6 l6 clinica-selection-field ticket-billing-person">
                                         <input type="text" id="ticket-persona-autocomplete" class="autocomplete clinica-autocomplete" data-autocomplete-url="{{ route('autocomplete.personas') }}" data-id-target="#ticket-persona-id" placeholder="Buscar persona por nombre o documento" value="{{ $personaTicket ? trim(($personaTicket->personamaestro?->nrodoc ?? '').' - '.$personaTicket->apellidos.' '.$personaTicket->nombres) : '' }}" autocomplete="off">
                                         <input type="hidden" id="ticket-persona-id" name="persona_id" value="{{ old('persona_id', $personaTicket?->id) }}">
-                                        <a href="{{ route('cliente.create', [$branch, 'VENTA']) }}?es_principal=true" class="btn-floating teal btn-crear-cliente" data-tooltip="Crear persona" aria-label="Crear persona" title="Crear persona"><i class="fa-solid fa-plus"></i></a>
+                                        <a href="{{ route('cliente.create', [$branch, 'VENTA']) }}?es_principal=true&amp;seleccionar_en_ticket=1" class="btn-floating teal btn-crear btn-cliente-ticket" data-target-input="ticket-persona-autocomplete" data-tooltip="Crear persona" aria-label="Crear persona" title="Crear persona"><i class="fa-solid fa-plus"></i></a>
                                         <button type="button" class="btn-floating red clinica-autocomplete-clear" data-target-input="ticket-persona-autocomplete" style="display:{{ $personaTicket ? 'inline-flex' : 'none' }}" aria-label="Quitar persona"><i class="fa-solid fa-xmark"></i></button>
                                         <label for="ticket-persona-autocomplete" class="active">Persona para comprobante</label>
                                     </div>
-                                    <div class="input-field col s12 m4">
+                                    <div class="input-field col s12 m3 l3">
                                         <select id="caja_id" name="caja_id" required>
                                             @foreach($cajas as $caja)<option value="{{ $caja->id }}" @selected((string)old('caja_id', $cajaSeleccionada?->id)===(string)$caja->id)>Caja {{ $caja->numero }}</option>@endforeach
                                         </select>
@@ -145,6 +208,7 @@
                                     <input type="hidden" id="modalidad-det_movcaja" value="reemplazar">
                                     <input type="hidden" id="detalles_movimientos_json" name="detalles_movimientos_json" value="{{ old('detalles_movimientos_json', '[]') }}">
                                     <input type="hidden" id="total" value="0.00">
+                                    <div class="col s12"><div class="row ticket-payment-layout">
                                     <div class="col s12 l8 ticket-payment-toolbar">
                                         @php
                                             $iconosMediosPago = [1=>'fa-money-bill-wave',2=>'fa-credit-card',3=>'fa-comments-dollar',4=>'fa-piggy-bank'];
@@ -170,12 +234,13 @@
                                     <div class="col s12 l8 ticket-payment-table-column">
                                         <div class="table-wrapper"><div class="table-scroll">
                                         <table class="highlight striped centered data-table-2 ticket-payment-table" id="tabla-medios-pago" style="width:100%">
-                                            <thead class="thead-custom"><tr><th>Tipo</th><th>Monto</th><th>Medio</th><th>Detalles</th><th>Notas</th><th><button type="button" class="btn btn-small green white ticket-add-payment" onclick="cambiaragregar()" aria-label="Agregar medio de pago"><i class="material-icons">add</i></button></th></tr></thead>
+                                            <thead class="thead-custom"><tr style="color:white"><th>Tipo</th><th>Monto</th><th>Medio</th><th>Detalles</th><th>Notas</th><th><button type="button" class="btn btn-small green white ticket-add-payment" style="border-radius:50%;color:black;position:relative" onclick="cambiaragregar()" aria-label="Agregar medio de pago"><i class="material-icons" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)">add</i></button></th></tr></thead>
                                             <tbody id="detalle-movcaja"></tbody>
                                         </table>
                                         </div></div>
                                     </div>
                                     <div class="col s12 l4 ticket-payment-total"><i class="fa-solid fa-money-bill-wave"></i><div><label>Total</label><strong id="ticket-total-payment">S/ 0.00</strong></div></div>
+                                    </div></div>
                                 </div>
                                 @endif
                                 @if($editing)

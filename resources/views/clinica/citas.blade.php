@@ -78,11 +78,24 @@
                                     <td>{{ $c->inicio->format('H:i') }}–{{ $c->fin->format('H:i') }}</td>
                                     <td>{{ $c->paciente->nombres }} {{ $c->paciente->apellidos }}<br><small>{{ $c->paciente->telefono }}</small></td>
                                     <td>{{ $c->servicio->nombre }}</td><td>{{ $c->profesional->nombres }} {{ $c->profesional->apellidos }}</td>
-                                    <td><span class="new badge blue-grey" data-badge-caption="">{{ str_replace('_',' ',$c->estado) }}</span></td>
+                                    <td><span class="new badge cita-estado-{{ strtolower($c->estado) }}" data-badge-caption="">{{ str_replace('_',' ',$c->estado) }}</span></td>
                                     <td>
+                                        @if($c->estado === 'ATENDIDA')
+                                            <a href="{{ route('citas.show', $c->id) }}" class="btn-floating teal darken-1 waves-effect waves-light tooltipped btn-crear" data-titulo="Detalle de atención" data-tooltip="Ver detalles" aria-label="Ver detalles de la cita de {{ $c->paciente->nombres }}"><i class="fa-solid fa-eye"></i></a>
+                                            @if($c->ticket?->venta)
+                                                <a href="{{ route('movventa.edit', $c->ticket->venta->id) }}" class="btn-floating light-blue darken-1 waves-effect waves-light tooltipped btn-cargar-crud" data-titulo="Movimientos de Caja | Venta" data-icono="fa-solid fa-EDIT left" data-tooltip="Ver venta" aria-label="Ver venta de la cita de {{ $c->paciente->nombres }}"><i class="fa-solid fa-file-invoice-dollar"></i></a>
+                                            @endif
+                                        @endif
+                                        @if(in_array($c->estado, ['RESERVADA', 'CONFIRMADA', 'POSTERGADA'], true))
+                                            <a href="{{ route('citas.edit', $c->id) }}" class="btn-floating amber darken-2 waves-effect waves-light tooltipped btn-crear" data-titulo="Agenda clínica | Editar cita" data-tooltip="Editar cita" aria-label="Editar cita de {{ $c->paciente->nombres }}"><i class="fa-solid fa-pen-to-square"></i></a>
+                                        @endif
                                         @if($siguienteEstado)
                                             @foreach($siguienteEstado as $destino => $etiqueta)
-                                                <button type="button" class="btn-floating light-blue darken-1 waves-effect waves-light tooltipped cita-estado-swal" data-url="{{ route('citas.estado', $c->id) }}" data-redirect-url="{{ route('citas.index', request()->query()) }}" data-estado-actual="{{ $c->estado }}" data-estado-destino="{{ $destino }}" data-etiqueta="{{ $etiqueta }}" data-tooltip="{{ $etiqueta }}" aria-label="{{ $etiqueta }} para {{ $c->paciente->nombres }}"><i class="fa-solid fa-arrow-right"></i></button>
+                                                @if($destino === 'ATENDIDA')
+                                                    <a href="{{ route('tickets.create', ['cita_id' => $c->id]) }}" class="btn-floating light-blue darken-1 waves-effect waves-light tooltipped btn-cargar-crud" data-titulo="Registrar atención y cobrar" data-tooltip="Atender y cobrar" aria-label="Atender y cobrar cita de {{ $c->paciente->nombres }}"><i class="fa-solid fa-check"></i></a>
+                                                @else
+                                                    <button type="button" class="btn-floating light-blue darken-1 waves-effect waves-light tooltipped cita-estado-swal" data-url="{{ route('citas.estado', $c->id) }}" data-redirect-url="{{ route('citas.index', request()->query()) }}" data-estado-actual="{{ $c->estado }}" data-estado-destino="{{ $destino }}" data-etiqueta="{{ $etiqueta }}" data-tooltip="{{ $etiqueta }}" aria-label="{{ $etiqueta }} para {{ $c->paciente->nombres }}"><i class="fa-solid fa-arrow-right"></i></button>
+                                                @endif
                                             @endforeach
                                         @endif
                                         @foreach($accionesAlternativas as $destino => $etiqueta)
