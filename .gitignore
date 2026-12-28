@@ -80,5 +80,4 @@ _env_dump.*
 /.env
 /.env.*
 !/.env.example
-*.backup
 *.dump
