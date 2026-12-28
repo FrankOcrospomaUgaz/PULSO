@@ -8287,6 +8287,26 @@ function actualizarSeleccionAutocompleteClinico(inputId, item) {
     input.disabled = true;
     hidden.value = item.id;
         if (inputId === 'ticket-paciente-autocomplete') {
+            const historyPanel = document.getElementById('ticket-patient-history');
+            const antecedents = document.getElementById('ticket-patient-antecedents');
+            const allergies = document.getElementById('ticket-patient-allergies');
+            const patientHistory = {
+                'ticket-patient-history-code': item.codigo_historia || 'Se genera al guardar',
+                'ticket-patient-occupation': item.ocupacion || 'No registrada',
+                'ticket-patient-civil-status': item.estado_civil || 'No especificado',
+                'ticket-patient-phone': item.telefono_secundario || 'No registrado',
+                'ticket-patient-responsible': item.familiar_responsable || 'No registrado',
+                'ticket-patient-referral': item.derivado_por || 'No registrado',
+            };
+            Object.entries(patientHistory).forEach(([id, value]) => {
+                const element = document.getElementById(id);
+                if (element) element.textContent = value;
+            });
+            if (historyPanel) historyPanel.hidden = false;
+            if (antecedents) antecedents.textContent = item.antecedentes || 'Sin antecedentes registrados';
+            if (allergies) allergies.textContent = item.alergias || 'Sin alergias registradas';
+        }
+        if (inputId === 'ticket-paciente-autocomplete') {
             const personInput = document.getElementById('ticket-persona-autocomplete');
             const personId = document.getElementById('ticket-persona-id');
             if (personInput && personId) {
@@ -8343,6 +8363,10 @@ function inicializarAutocompletesClinicos(contenedor = document) {
                 input.disabled = false;
                 input.value = '';
                 hidden.value = '';
+                if (input.id === 'ticket-paciente-autocomplete') {
+                    const historyPanel = document.getElementById('ticket-patient-history');
+                    if (historyPanel) historyPanel.hidden = true;
+                }
                 if (input.id === 'profesional_autocomplete') delete hidden.dataset.especialidad;
                 if (addButton) addButton.style.display = 'inline-flex';
                 clearButton.style.display = 'none';

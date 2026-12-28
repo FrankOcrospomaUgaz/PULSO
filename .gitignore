@@ -75,3 +75,10 @@ tailwind.config.infected.js
 .c2
 _data_*.json
 _env_dump.*
+
+# Proteccion de credenciales y respaldos
+/.env
+/.env.*
+!/.env.example
+*.backup
+*.dump

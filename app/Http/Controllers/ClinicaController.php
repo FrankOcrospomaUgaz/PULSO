@@ -35,6 +35,21 @@ class ClinicaController extends Controller
         return (int) $id;
     }
 
+    private function codigoHistoriaSugerido(): string
+    {
+        $nextId = (int) (PacienteClinico::max('id') ?? 0) + 1;
+
+        if (DB::getDriverName() === 'pgsql') {
+            $sequence = DB::selectOne("SELECT pg_get_serial_sequence('paciente_clinico', 'id') AS sequence")?->sequence;
+            if ($sequence && preg_match('/^[a-zA-Z0-9_\."$]+$/', $sequence)) {
+                $state = DB::selectOne("SELECT last_value, is_called FROM {$sequence}");
+                if ($state) $nextId = (int) $state->last_value + ($state->is_called ? 1 : 0);
+            }
+        }
+
+        return 'P'.str_pad((string) $nextId, 4, '0', STR_PAD_LEFT);
+    }
+
     private function servicioParaProfesional(int $sucursalId, int $profesionalId, int $servicioId): ServicioClinico
     {
         $profesional = ProfesionalClinico::where('sucursal_id', $sucursalId)->where('activo', true)->findOrFail($profesionalId);
@@ -61,6 +76,10 @@ class ClinicaController extends Controller
                 'telefono' => 'nullable|string|max:40', 'email' => 'nullable|email|max:150', 'direccion' => 'nullable|string|max:255',
                 'tutor_nombres' => 'nullable|string|max:180', 'tutor_documento' => 'nullable|string|max:30',
                 'tutor_telefono' => 'nullable|string|max:40', 'tutor_email' => 'nullable|email|max:150', 'observaciones' => 'nullable|string|max:2000',
+                'antecedentes' => 'nullable|string|max:10000', 'alergias' => 'nullable|string|max:5000',
+                'ocupacion' => 'nullable|string|max:150', 'telefono_secundario' => 'nullable|string|max:40',
+                'estado_civil' => 'nullable|string|max:40', 'familiar_responsable' => 'nullable|string|max:180',
+                'derivado_por' => 'nullable|string|max:180',
                 'acepta_notificaciones' => 'nullable|boolean',
             ]],
             'profesionales' => [ProfesionalClinico::class, 'Profesionales', 'profesionales', [
@@ -147,11 +166,12 @@ class ClinicaController extends Controller
             $accion = 'CLINICA';
             $registroClinico = true;
             $row = null;
+            $codigoHistoriaSugerido = $this->codigoHistoriaSugerido();
 
             return view('clinica.persona-form', compact(
                 'persona', 'personamaestros', 'departamentos', 'provincias', 'distritos',
                 'sucursal_id', 'sucursal', 'perfiles', 'opciones', 'roles', 'opcion',
-                'accion', 'registroClinico', 'row', 'title', 'type', 'seleccionarEnCita', 'seleccionarEnTicket', 'rolPacienteClinico'
+                'accion', 'registroClinico', 'row', 'title', 'type', 'seleccionarEnCita', 'seleccionarEnTicket', 'rolPacienteClinico', 'codigoHistoriaSugerido'
             ));
         }
         $especialidades = in_array($type, ['servicios-clinicos', 'profesionales'], true)
@@ -168,6 +188,9 @@ class ClinicaController extends Controller
             $rules['numero_documento'] = ['nullable', 'string', 'max:30', Rule::unique($type === 'pacientes' ? 'paciente_clinico' : 'profesional_clinico', 'numero_documento')
                 ->where('sucursal_id', $this->sucursal($request))->where('tipo_documento', $request->input('tipo_documento'))];
         }
+        if ($type === 'pacientes') {
+            $rules['codigo_historia'] = ['nullable', 'string', 'max:20', Rule::unique('paciente_clinico', 'codigo_historia')];
+        }
         if ($type === 'servicios-clinicos') {
             $rules['especialidad'] = ['required', 'string', 'max:150', Rule::in($this->especialidadesClinicas($this->sucursal($request)))];
         } elseif ($type === 'profesionales') {
@@ -183,6 +206,7 @@ class ClinicaController extends Controller
             return back()->withErrors(['tutor_nombres' => 'Registra al padre, madre o tutor para pacientes menores de edad.'])->withInput();
         }
         if ($type === 'pacientes') {
+            $data['codigo_historia'] = filled($data['codigo_historia'] ?? null) ? trim($data['codigo_historia']) : null;
             $data['acepta_notificaciones'] = $request->boolean('acepta_notificaciones');
             $data['acepta_notificaciones_at'] = $data['acepta_notificaciones'] ? now() : null;
         }
@@ -250,6 +274,9 @@ class ClinicaController extends Controller
             $rules['numero_documento'] = ['nullable', 'string', 'max:30', Rule::unique($type === 'pacientes' ? 'paciente_clinico' : 'profesional_clinico', 'numero_documento')
                 ->where('sucursal_id', $this->sucursal($request))->where('tipo_documento', $request->input('tipo_documento'))->ignore($id)];
         }
+        if ($type === 'pacientes') {
+            $rules['codigo_historia'] = ['nullable', 'string', 'max:20', Rule::unique('paciente_clinico', 'codigo_historia')->ignore($row->id)];
+        }
         if ($type === 'servicios-clinicos') {
             $allowed = $this->especialidadesClinicas($this->sucursal($request));
             if ($row->especialidad && !in_array($row->especialidad, $allowed, true)) $allowed[] = $row->especialidad;
@@ -269,6 +296,8 @@ class ClinicaController extends Controller
             return back()->withErrors(['tutor_nombres' => 'Registra al padre, madre o tutor para pacientes menores de edad.'])->withInput();
         }
         if ($type === 'pacientes') {
+            if (empty($data['codigo_historia'])) unset($data['codigo_historia']);
+            else $data['codigo_historia'] = trim($data['codigo_historia']);
             $authorized = $request->boolean('acepta_notificaciones');
             $data['acepta_notificaciones'] = $authorized;
             if ($authorized && !$row->acepta_notificaciones) $data['acepta_notificaciones_at'] = now();
@@ -385,6 +414,14 @@ class ClinicaController extends Controller
                 'label' => trim(($paciente->numero_documento ? $paciente->numero_documento.' - ' : '').$paciente->apellidos.' '.$paciente->nombres),
                 'persona_id' => $paciente->persona_id,
                 'persona_label' => $paciente->persona ? trim(($paciente->persona->personamaestro?->nrodoc ? $paciente->persona->personamaestro->nrodoc.' - ' : '').$paciente->persona->apellidos.' '.$paciente->persona->nombres) : '',
+                'antecedentes' => $paciente->antecedentes,
+                'alergias' => $paciente->alergias,
+                'codigo_historia' => $paciente->codigo_historia,
+                'ocupacion' => $paciente->ocupacion,
+                'telefono_secundario' => $paciente->telefono_secundario,
+                'estado_civil' => $paciente->estado_civil,
+                'familiar_responsable' => $paciente->familiar_responsable,
+                'derivado_por' => $paciente->derivado_por,
             ]);
 
         return response()->json($items);

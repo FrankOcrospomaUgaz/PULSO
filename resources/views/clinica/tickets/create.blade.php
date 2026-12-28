@@ -85,6 +85,21 @@
                                         <button type="button" class="btn-floating red clinica-autocomplete-clear" data-target-input="ticket-paciente-autocomplete" style="display:{{ $pacienteSeleccionado ? 'inline-flex' : 'none' }}" aria-label="Quitar paciente" title="Quitar paciente"><i class="fa-solid fa-xmark"></i></button>
                                         <label for="ticket-paciente-autocomplete" class="active">Paciente</label>
                                     </div>
+                                    <div class="col s12" id="ticket-patient-history" @if(!$pacienteSeleccionado) hidden @endif>
+                                        <div class="card-panel blue lighten-5" style="margin-top:0">
+                                            <strong><i class="fa-solid fa-file-medical"></i> Historia base del paciente</strong>
+                                            <div class="row" style="margin:8px 0 0">
+                                                <div class="col s12 m4"><strong>N.º historia:</strong> <span id="ticket-patient-history-code">{{ $pacienteSeleccionado?->codigo_historia ?: 'Se genera al guardar' }}</span></div>
+                                                <div class="col s12 m4"><strong>Ocupación:</strong> <span id="ticket-patient-occupation">{{ $pacienteSeleccionado?->ocupacion ?: 'No registrada' }}</span></div>
+                                                <div class="col s12 m4"><strong>Estado civil:</strong> <span id="ticket-patient-civil-status">{{ $pacienteSeleccionado?->estado_civil ?: 'No especificado' }}</span></div>
+                                                <div class="col s12 m4"><strong>Teléfono alternativo:</strong> <span id="ticket-patient-phone">{{ $pacienteSeleccionado?->telefono_secundario ?: 'No registrado' }}</span></div>
+                                                <div class="col s12 m4"><strong>Familiar responsable:</strong> <span id="ticket-patient-responsible">{{ $pacienteSeleccionado?->familiar_responsable ?: 'No registrado' }}</span></div>
+                                                <div class="col s12 m4"><strong>Derivado por:</strong> <span id="ticket-patient-referral">{{ $pacienteSeleccionado?->derivado_por ?: 'No registrado' }}</span></div>
+                                                <div class="col s12 m6"><strong>Antecedentes:</strong> <span id="ticket-patient-antecedents">{{ $pacienteSeleccionado?->antecedentes ?: 'Sin antecedentes registrados' }}</span></div>
+                                                <div class="col s12 m6"><strong>Alergias:</strong> <span id="ticket-patient-allergies">{{ $pacienteSeleccionado?->alergias ?: 'Sin alergias registradas' }}</span></div>
+                                            </div>
+                                        </div>
+                                    </div>
                                     <div class="col s12 m6 l4 input-field">
                                         <select id="ticket-tipo" name="tipo_paciente" required>
                                             <option value="Particular" @selected(old('tipo_paciente', $ticket?->tipo_paciente ?? 'Particular') === 'Particular')>Particular</option>
@@ -131,55 +146,6 @@
                                         <p>Total del ticket <strong id="ticket-total">S/ 0.00</strong></p>
                                     </div>
                                 </div>
-
-                                <section class="card-panel blue-grey lighten-5 clinica-atencion-form" aria-labelledby="clinica-atencion-title">
-                                    <h5 id="clinica-atencion-title"><i class="fa-solid fa-notes-medical left"></i>Registro clínico de la atención</h5>
-                                    <p class="grey-text text-darken-1">Estos datos forman parte de la historia clínica del paciente y se guardan vinculados a esta atención.</p>
-                                    <div class="row">
-                                        <div class="input-field col s12">
-                                            <textarea id="atencion-motivo" name="atencion[motivo_consulta]" maxlength="2000" class="materialize-textarea">{{ old('atencion.motivo_consulta', $atencionClinica?->motivo_consulta ?? $cita?->motivo) }}</textarea>
-                                            <label for="atencion-motivo" class="active">Motivo de consulta</label>
-                                        </div>
-                                        <div class="input-field col s12 m6">
-                                            <textarea id="atencion-antecedentes" name="atencion[antecedentes]" maxlength="10000" class="materialize-textarea">{{ old('atencion.antecedentes', $atencionClinica?->antecedentes) }}</textarea>
-                                            <label for="atencion-antecedentes" class="active">Antecedentes relevantes</label>
-                                        </div>
-                                        <div class="input-field col s12 m6">
-                                            <textarea id="atencion-alergias" name="atencion[alergias]" maxlength="5000" class="materialize-textarea">{{ old('atencion.alergias', $atencionClinica?->alergias) }}</textarea>
-                                            <label for="atencion-alergias" class="active">Alergias conocidas</label>
-                                        </div>
-                                        <div class="input-field col s12 m6">
-                                            <textarea id="atencion-evaluacion" name="atencion[evaluacion]" maxlength="10000" class="materialize-textarea">{{ old('atencion.evaluacion', $atencionClinica?->evaluacion) }}</textarea>
-                                            <label for="atencion-evaluacion" class="active">Evaluación / examen clínico</label>
-                                        </div>
-                                        <div class="input-field col s12 m6">
-                                            <textarea id="atencion-diagnostico" name="atencion[diagnostico]" maxlength="10000" class="materialize-textarea">{{ old('atencion.diagnostico', $atencionClinica?->diagnostico) }}</textarea>
-                                            <label for="atencion-diagnostico" class="active">Diagnóstico</label>
-                                        </div>
-                                        <div class="input-field col s12 m6">
-                                            <textarea id="atencion-tratamiento" name="atencion[tratamiento]" maxlength="10000" class="materialize-textarea">{{ old('atencion.tratamiento', $atencionClinica?->tratamiento) }}</textarea>
-                                            <label for="atencion-tratamiento" class="active">Tratamiento / procedimiento</label>
-                                        </div>
-                                        <div class="input-field col s12 m6">
-                                            <textarea id="atencion-indicaciones" name="atencion[indicaciones]" maxlength="10000" class="materialize-textarea">{{ old('atencion.indicaciones', $atencionClinica?->indicaciones) }}</textarea>
-                                            <label for="atencion-indicaciones" class="active">Indicaciones al paciente</label>
-                                        </div>
-                                        <div class="input-field col s12 m6">
-                                            <textarea id="atencion-evolucion" name="atencion[evolucion]" maxlength="10000" class="materialize-textarea">{{ old('atencion.evolucion', $atencionClinica?->evolucion) }}</textarea>
-                                            <label for="atencion-evolucion" class="active">Evolución / observaciones</label>
-                                        </div>
-                                    </div>
-                                    <h6>Signos vitales <small class="grey-text">(opcionales)</small></h6>
-                                    <div class="row">
-                                        <div class="input-field col s6 m2"><input id="atencion-pa" name="atencion[presion_arterial]" maxlength="20" value="{{ old('atencion.presion_arterial', $atencionClinica?->presion_arterial) }}"><label for="atencion-pa" class="active">Presión arterial</label></div>
-                                        <div class="input-field col s6 m2"><input id="atencion-temp" type="number" step="0.01" min="25" max="45" name="atencion[temperatura]" value="{{ old('atencion.temperatura', $atencionClinica?->temperatura) }}"><label for="atencion-temp" class="active">Temperatura °C</label></div>
-                                        <div class="input-field col s6 m2"><input id="atencion-peso" type="number" step="0.01" min="0" max="500" name="atencion[peso]" value="{{ old('atencion.peso', $atencionClinica?->peso) }}"><label for="atencion-peso" class="active">Peso kg</label></div>
-                                        <div class="input-field col s6 m2"><input id="atencion-talla" type="number" step="0.01" min="0" max="300" name="atencion[talla]" value="{{ old('atencion.talla', $atencionClinica?->talla) }}"><label for="atencion-talla" class="active">Talla cm</label></div>
-                                        <div class="input-field col s6 m2"><input id="atencion-fc" type="number" min="0" max="300" name="atencion[frecuencia_cardiaca]" value="{{ old('atencion.frecuencia_cardiaca', $atencionClinica?->frecuencia_cardiaca) }}"><label for="atencion-fc" class="active">Pulso por min.</label></div>
-                                        <div class="input-field col s6 m2"><input id="atencion-saturacion" type="number" min="0" max="100" name="atencion[saturacion_oxigeno]" value="{{ old('atencion.saturacion_oxigeno', $atencionClinica?->saturacion_oxigeno) }}"><label for="atencion-saturacion" class="active">Saturación O₂ %</label></div>
-                                        <div class="input-field col s12 m4"><input id="atencion-proxima" type="datetime-local" name="atencion[proxima_atencion_at]" value="{{ old('atencion.proxima_atencion_at', $atencionClinica?->proxima_atencion_at?->format('Y-m-d\\TH:i')) }}"><label for="atencion-proxima" class="active">Próxima atención recomendada</label></div>
-                                    </div>
-                                </section>
 
                                 @if(!$editing)
                                 <div class="row ticket-billing-section">

@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash; // Asegúrate de incluir esta clase
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 /**
  * Class PersonaController
  * @package App\Http\Controllers
@@ -325,6 +326,14 @@ public function autocompleteProveedores(Request $request)
                 'tutor_email' => 'nullable|email|max:150',
                 'acepta_notificaciones' => 'nullable|boolean',
                 'observaciones' => 'nullable|string|max:2000',
+                'antecedentes' => 'nullable|string|max:10000',
+                'alergias' => 'nullable|string|max:5000',
+                'ocupacion' => 'nullable|string|max:150',
+                'telefono_secundario' => 'nullable|string|max:40',
+                'estado_civil' => 'nullable|string|max:40',
+                'familiar_responsable' => 'nullable|string|max:180',
+                'derivado_por' => 'nullable|string|max:180',
+                'codigo_historia' => ['nullable', 'string', 'max:20', Rule::unique('paciente_clinico', 'codigo_historia')],
             ]);
             if ($request->filled('fechanac') && \Illuminate\Support\Carbon::parse($request->input('fechanac'))->age < 18 && !$request->filled('tutor_nombres')) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
@@ -487,6 +496,14 @@ public function autocompleteProveedores(Request $request)
                         'tutor_telefono' => $clinicalData['tutor_telefono'] ?? null,
                         'tutor_email' => $clinicalData['tutor_email'] ?? null,
                         'observaciones' => $clinicalData['observaciones'] ?? null,
+                        'antecedentes' => $clinicalData['antecedentes'] ?? null,
+                        'alergias' => $clinicalData['alergias'] ?? null,
+                        'ocupacion' => $clinicalData['ocupacion'] ?? null,
+                        'telefono_secundario' => $clinicalData['telefono_secundario'] ?? null,
+                        'estado_civil' => $clinicalData['estado_civil'] ?? null,
+                        'familiar_responsable' => $clinicalData['familiar_responsable'] ?? null,
+                        'derivado_por' => $clinicalData['derivado_por'] ?? null,
+                        'codigo_historia' => filled($clinicalData['codigo_historia'] ?? null) ? trim($clinicalData['codigo_historia']) : null,
                         'acepta_notificaciones' => $aceptaNotificaciones,
                         'acepta_notificaciones_at' => $aceptaNotificaciones ? now() : null,
                     ]
@@ -564,6 +581,14 @@ public function autocompleteProveedores(Request $request)
                         'selection_item' => [
                             'id' => $paciente->id,
                             'label' => trim(($paciente->numero_documento ? $paciente->numero_documento.' - ' : '').$paciente->apellidos.' '.$paciente->nombres),
+                            'antecedentes' => $paciente->antecedentes,
+                            'alergias' => $paciente->alergias,
+                            'codigo_historia' => $paciente->codigo_historia,
+                            'ocupacion' => $paciente->ocupacion,
+                            'telefono_secundario' => $paciente->telefono_secundario,
+                            'estado_civil' => $paciente->estado_civil,
+                            'familiar_responsable' => $paciente->familiar_responsable,
+                            'derivado_por' => $paciente->derivado_por,
                         ],
                     ]);
                 }
@@ -660,6 +685,7 @@ public function autocompleteProveedores(Request $request)
     {
         $clinicalData = null;
         if ($request->boolean('registro_clinico')) {
+            $existingPatientId = PacienteClinico::where('persona_id', $persona->id)->value('id');
             $clinicalData = $request->validate([
                 'tutor_nombres' => 'nullable|string|max:180',
                 'tutor_documento' => 'nullable|string|max:30',
@@ -667,6 +693,14 @@ public function autocompleteProveedores(Request $request)
                 'tutor_email' => 'nullable|email|max:150',
                 'acepta_notificaciones' => 'nullable|boolean',
                 'observaciones' => 'nullable|string|max:2000',
+                'antecedentes' => 'nullable|string|max:10000',
+                'alergias' => 'nullable|string|max:5000',
+                'ocupacion' => 'nullable|string|max:150',
+                'telefono_secundario' => 'nullable|string|max:40',
+                'estado_civil' => 'nullable|string|max:40',
+                'familiar_responsable' => 'nullable|string|max:180',
+                'derivado_por' => 'nullable|string|max:180',
+                'codigo_historia' => ['nullable', 'string', 'max:20', Rule::unique('paciente_clinico', 'codigo_historia')->ignore($existingPatientId)],
             ]);
             if ($request->filled('fechanac') && \Illuminate\Support\Carbon::parse($request->input('fechanac'))->age < 18 && !$request->filled('tutor_nombres')) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
@@ -764,6 +798,16 @@ public function autocompleteProveedores(Request $request)
                         'tutor_telefono' => $clinicalData['tutor_telefono'] ?? null,
                         'tutor_email' => $clinicalData['tutor_email'] ?? null,
                         'observaciones' => $clinicalData['observaciones'] ?? null,
+                        'antecedentes' => $clinicalData['antecedentes'] ?? null,
+                        'alergias' => $clinicalData['alergias'] ?? null,
+                        'ocupacion' => $clinicalData['ocupacion'] ?? null,
+                        'telefono_secundario' => $clinicalData['telefono_secundario'] ?? null,
+                        'estado_civil' => $clinicalData['estado_civil'] ?? null,
+                        'familiar_responsable' => $clinicalData['familiar_responsable'] ?? null,
+                        'derivado_por' => $clinicalData['derivado_por'] ?? null,
+                        'codigo_historia' => filled($clinicalData['codigo_historia'] ?? null)
+                            ? trim($clinicalData['codigo_historia'])
+                            : $paciente?->codigo_historia,
                         'acepta_notificaciones' => $aceptaNotificaciones,
                         'acepta_notificaciones_at' => $aceptaNotificaciones
                             ? ($paciente?->acepta_notificaciones_at ?? now())

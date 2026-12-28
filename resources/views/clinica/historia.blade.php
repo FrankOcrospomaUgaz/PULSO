@@ -8,13 +8,24 @@
         <div class="card main-content"><div class="card-content">
             <div class="clinica-historia-heading">
                 <div>
-                    <span class="clinica-historia-eyebrow"><i class="fa-solid fa-file-medical"></i> Registro del paciente</span>
-                    <h4>Historia clínica</h4>
                     <h5>{{ $patient->nombres }} {{ $patient->apellidos }}</h5>
                     <p class="grey-text">Documento: {{ $patient->numero_documento ?: 'No registrado' }} · Teléfono: {{ $patient->telefono ?: 'No registrado' }}</p>
                 </div>
-                <a href="{{ url()->previous() }}" class="btn-flat waves-effect"><i class="fa-solid fa-arrow-left left"></i>Volver</a>
             </div>
+
+            <section class="card-panel blue lighten-5" aria-label="Historia base del paciente">
+                <h6><i class="fa-solid fa-address-card"></i> Datos médicos generales</h6>
+                <div class="row" style="margin-bottom:0">
+                    <div class="col s12 m4"><strong>N.º historia:</strong> {{ $patient->codigo_historia ?: 'No asignado' }}</div>
+                    <div class="col s12 m4"><strong>Ocupación:</strong> {{ $patient->ocupacion ?: 'No registrada' }}</div>
+                    <div class="col s12 m4"><strong>Estado civil:</strong> {{ $patient->estado_civil ?: 'No especificado' }}</div>
+                    <div class="col s12 m4"><strong>Teléfono alternativo:</strong> {{ $patient->telefono_secundario ?: 'No registrado' }}</div>
+                    <div class="col s12 m4"><strong>Familiar responsable:</strong> {{ $patient->familiar_responsable ?: 'No registrado' }}</div>
+                    <div class="col s12 m4"><strong>Derivado por:</strong> {{ $patient->derivado_por ?: 'No registrado' }}</div>
+                    <div class="col s12 m6"><strong>Antecedentes:</strong><p>{{ $patient->antecedentes ?: 'Sin antecedentes registrados' }}</p></div>
+                    <div class="col s12 m6"><strong>Alergias:</strong><p>{{ $patient->alergias ?: 'Sin alergias registradas' }}</p></div>
+                </div>
+            </section>
 
             @if($timeline->isEmpty())
                 <div class="card-panel blue-grey lighten-5 center-align">Este paciente aún no tiene citas ni atenciones registradas.</div>
@@ -22,6 +33,17 @@
                 <div class="clinica-historia-timeline">
                     @foreach($timeline as $evento)
                         <article class="clinica-historia-entry">
+                            @php
+                                $atencion = $evento['atencion'];
+                                $signos = collect([
+                                    'Presión arterial' => $atencion?->presion_arterial,
+                                    'Temperatura' => $atencion?->temperatura ? $atencion->temperatura.' °C' : null,
+                                    'Peso' => $atencion?->peso ? $atencion->peso.' kg' : null,
+                                    'Talla' => $atencion?->talla ? $atencion->talla.' cm' : null,
+                                    'Pulso' => $atencion?->frecuencia_cardiaca ? $atencion->frecuencia_cardiaca.' por min.' : null,
+                                    'Saturación O₂' => $atencion?->saturacion_oxigeno ? $atencion->saturacion_oxigeno.'%' : null,
+                                ])->filter();
+                            @endphp
                             <div class="clinica-historia-entry-marker"><i class="fa-solid {{ $evento['atencion'] ? 'fa-notes-medical' : 'fa-calendar-check' }}"></i></div>
                             <div class="clinica-historia-entry-body">
                                 <div class="clinica-historia-entry-heading">
@@ -38,7 +60,6 @@
                                 @endif
 
                                 @if($evento['atencion'])
-                                    @php($atencion = $evento['atencion'])
                                     <div class="clinica-historia-notes">
                                         @foreach([
                                             'Antecedentes' => $atencion->antecedentes,
@@ -52,16 +73,6 @@
                                             @if($value)<div><strong>{{ $label }}:</strong><p>{{ $value }}</p></div>@endif
                                         @endforeach
                                     </div>
-                                    @php
-                                        $signos = collect([
-                                            'Presión arterial' => $atencion->presion_arterial,
-                                            'Temperatura' => $atencion->temperatura ? $atencion->temperatura.' °C' : null,
-                                            'Peso' => $atencion->peso ? $atencion->peso.' kg' : null,
-                                            'Talla' => $atencion->talla ? $atencion->talla.' cm' : null,
-                                            'Pulso' => $atencion->frecuencia_cardiaca ? $atencion->frecuencia_cardiaca.' por min.' : null,
-                                            'Saturación O₂' => $atencion->saturacion_oxigeno ? $atencion->saturacion_oxigeno.'%' : null,
-                                        ])->filter();
-                                    @endphp
                                     @if($signos->isNotEmpty())
                                         <p class="clinica-historia-vitals"><strong>Signos vitales:</strong> {{ $signos->map(fn ($value, $label) => $label.': '.$value)->implode(' · ') }}</p>
                                     @endif

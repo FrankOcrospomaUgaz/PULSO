@@ -200,12 +200,17 @@ class TicketClinicoController extends Controller
         $branch = $this->sucursal($request);
         $filters = $request->validate([
             'fecha' => 'nullable|date',
+            'fecha_atencion' => 'nullable|date',
             'q' => 'nullable|string|max:150',
             'condicion' => 'nullable|in:Consulta externa,Urgencia,Atencion Covid,Salud Ocupacional',
             'perPage' => 'nullable|integer|in:10,25,50,100',
         ]);
         $date = $filters['fecha'] ?? now()->toDateString();
-        $query = TicketClinico::with(['paciente', 'usuario', 'venta'])->where('sucursal_id', $branch)->whereDate('fecha', $date);
+        $attentionDate = $filters['fecha_atencion'] ?? now()->toDateString();
+        $query = TicketClinico::with(['paciente', 'usuario', 'venta'])
+            ->where('sucursal_id', $branch)
+            ->whereDate('fecha', $date)
+            ->whereDate('fecha_atencion', $attentionDate);
         if (!empty($filters['condicion'])) $query->where('condicion', $filters['condicion']);
         $search = trim((string) ($filters['q'] ?? ''));
         if ($search !== '') {
@@ -223,7 +228,7 @@ class TicketClinicoController extends Controller
         $perPage = (int) ($filters['perPage'] ?? 10);
         $rows = $query->latest('numero')->paginate($perPage)->withQueryString();
         $condition = $filters['condicion'] ?? '';
-        return view('clinica.tickets.index', compact('rows', 'date', 'search', 'perPage', 'condition'));
+        return view('clinica.tickets.index', compact('rows', 'date', 'attentionDate', 'search', 'perPage', 'condition'));
     }
 
     public function create(Request $request)

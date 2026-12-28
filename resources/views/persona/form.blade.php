@@ -323,6 +323,11 @@ Pasaporte
         <div class="divider" style="margin: 12px 0 18px"></div>
         <div class="col s12"><span class="card-title">Datos clínicos del paciente</span></div>
         <div class="input-field col s12 m6">
+            <input type="text" name="codigo_historia" id="codigo_historia" maxlength="20" value="{{ old('codigo_historia', $row?->codigo_historia ?? ($codigoHistoriaSugerido ?? '')) }}">
+            <label for="codigo_historia" class="{{ old('codigo_historia', $row?->codigo_historia ?? ($codigoHistoriaSugerido ?? '')) ? 'active' : '' }}">N.º de historia clínica</label>
+            {!! $errors->first('codigo_historia', '<span class="helper-text red-text" role="alert"><strong>:message</strong></span>') !!}
+        </div>
+        <div class="input-field col s12 m6">
             <input type="text" name="tutor_nombres" id="tutor_nombres" value="{{ old('tutor_nombres', $row?->tutor_nombres) }}" maxlength="180">
             <label for="tutor_nombres">Padre, madre o tutor</label>
             {!! $errors->first('tutor_nombres', '<span class="helper-text red-text" role="alert"><strong>:message</strong></span>') !!}
@@ -345,6 +350,43 @@ Pasaporte
         <div class="input-field col s12">
             <textarea name="observaciones" id="observaciones" class="materialize-textarea">{{ old('observaciones', $row?->observaciones) }}</textarea>
             <label for="observaciones">Observaciones clínicas</label>
+        </div>
+        <div class="input-field col s12 m6">
+            <input type="text" name="ocupacion" id="ocupacion" maxlength="150" value="{{ old('ocupacion', $row?->ocupacion) }}">
+            <label for="ocupacion">Ocupación</label>
+            {!! $errors->first('ocupacion', '<span class="helper-text red-text" role="alert"><strong>:message</strong></span>') !!}
+        </div>
+        <div class="input-field col s12 m6">
+            <select name="estado_civil" id="estado_civil">
+                <option value="">No especificado</option>
+                @foreach(['SOLTERO(A)', 'CASADO(A)', 'CONVIVIENTE', 'DIVORCIADO(A)', 'VIUDO(A)'] as $estadoCivil)
+                    <option value="{{ $estadoCivil }}" @selected(old('estado_civil', $row?->estado_civil) === $estadoCivil)>{{ $estadoCivil }}</option>
+                @endforeach
+            </select>
+            <label for="estado_civil">Estado civil</label>
+            {!! $errors->first('estado_civil', '<span class="helper-text red-text" role="alert"><strong>:message</strong></span>') !!}
+        </div>
+        <div class="input-field col s12 m6">
+            <input type="text" name="telefono_secundario" id="telefono_secundario" maxlength="40" value="{{ old('telefono_secundario', $row?->telefono_secundario) }}">
+            <label for="telefono_secundario">Teléfono alternativo</label>
+        </div>
+        <div class="input-field col s12 m6">
+            <input type="text" name="familiar_responsable" id="familiar_responsable" maxlength="180" value="{{ old('familiar_responsable', $row?->familiar_responsable) }}">
+            <label for="familiar_responsable">Familiar responsable</label>
+        </div>
+        <div class="input-field col s12 m6">
+            <input type="text" name="derivado_por" id="derivado_por" maxlength="180" value="{{ old('derivado_por', $row?->derivado_por) }}">
+            <label for="derivado_por">Derivado por</label>
+        </div>
+        <div class="input-field col s12 m6">
+            <textarea name="antecedentes" id="antecedentes" maxlength="10000" class="materialize-textarea">{{ old('antecedentes', $row?->antecedentes) }}</textarea>
+            <label for="antecedentes">Antecedentes médicos del paciente</label>
+            {!! $errors->first('antecedentes', '<span class="helper-text red-text" role="alert"><strong>:message</strong></span>') !!}
+        </div>
+        <div class="input-field col s12 m6">
+            <textarea name="alergias" id="alergias" maxlength="5000" class="materialize-textarea">{{ old('alergias', $row?->alergias) }}</textarea>
+            <label for="alergias">Alergias conocidas</label>
+            {!! $errors->first('alergias', '<span class="helper-text red-text" role="alert"><strong>:message</strong></span>') !!}
         </div>
     @endif
 
