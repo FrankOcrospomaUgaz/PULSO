@@ -330,13 +330,19 @@ $cajaTooltip = $cajaAperurada ? ($cajaAbierta ? 'Aperturada' : 'Cerrada') : 'Sin
             if (!opcionesAccesoRapido || opcionesAccesoRapido.length === 0) return;
 
             opcionesAccesoRapido.forEach(opcion => {
+                const iconoAccesoRapido = (opcion.icono || '')
+                    .split(/\s+/)
+                    .filter(clase => clase && clase !== 'left' && clase !== 'right')
+                    .join(' ');
+
                 // PC
                 const listItemPC = document.createElement("li");
                 listItemPC.className = "hide-on-med-and-down tooltipped accesrapid";
                 listItemPC.setAttribute("data-tooltip", opcion.descripcion);
                 listItemPC.innerHTML = `
-                <a href="${opcion.url}" class="btn-cargar-crud" data-icono="${opcion.icono}" data-titulo="${opcion.descripcion}">
-                    <i class="${opcion.icono}"></i>
+                <a href="${opcion.url}" class="btn-cargar-crud" data-icono="${opcion.icono}" data-titulo="${opcion.descripcion}"
+                    style="display:flex;align-items:center;justify-content:center;width:64px;height:50px;padding:0;">
+                    <i class="${iconoAccesoRapido}" aria-hidden="true" style="width:1em;margin:0;text-align:center;"></i>
                 </a>`;
 
                 // Móvil con estilo collapsible igual al original

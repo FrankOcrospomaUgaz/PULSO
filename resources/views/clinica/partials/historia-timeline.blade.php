@@ -1,4 +1,6 @@
-@php($showActions = $showActions ?? false)
+@php
+    $showActions = $showActions ?? false;
+@endphp
 @if($timeline->isEmpty())
     <div class="clinica-history-empty">
         <i class="fa-regular fa-clipboard"></i>
@@ -33,8 +35,8 @@
                     @if($evento['motivo'])<p class="clinica-history-reason"><strong>Motivo:</strong> {{ $evento['motivo'] }}</p>@endif
 
                     @if($atencion)
-                        <div class="clinica-historia-notes">
-                            @foreach([
+                        @php
+                            $notas = [
                                 'Antecedentes' => $atencion->antecedentes,
                                 'Alergias' => $atencion->alergias,
                                 'Evaluación clínica' => $atencion->evaluacion,
@@ -42,7 +44,10 @@
                                 'Tratamiento / procedimiento' => $atencion->tratamiento,
                                 'Indicaciones' => $atencion->indicaciones,
                                 'Evolución' => $atencion->evolucion,
-                            ] as $label => $value)
+                            ];
+                        @endphp
+                        <div class="clinica-historia-notes">
+                            @foreach($notas as $label => $value)
                                 @if($value)<div><strong>{{ $label }}</strong><p>{{ $value }}</p></div>@endif
                             @endforeach
                         </div>
