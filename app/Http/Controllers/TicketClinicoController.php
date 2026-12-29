@@ -31,6 +31,7 @@ use App\Models\Unidad;
 use App\Models\Producto;
 use App\Models\Facturador;
 use App\Services\CorrelativoService;
+use App\Services\CuentaCobrarpagarService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -53,7 +54,7 @@ class TicketClinicoController extends Controller
         $term = trim((string) $request->query('q', ''));
 
         $services = ServicioClinico::where('sucursal_id', $branch)->where('activo', true)
-            ->when($term !== '', fn ($query) => $query->where(function ($query) use ($term) {
+            ->when($term !== '' && stripos('SERVICIO', $term) === false, fn ($query) => $query->where(function ($query) use ($term) {
                 $query->where('nombre', 'ilike', "%{$term}%")
                     ->orWhere('descripcion', 'ilike', "%{$term}%")
                     ->orWhere('especialidad', 'ilike', "%{$term}%");
@@ -77,7 +78,7 @@ class TicketClinicoController extends Controller
             })
             ->whereNull('p.deleted_at')->whereNull('r.deleted_at')
             ->where('r.situacion', 'A')->whereRaw('UPPER(p.clasificacion) = ?', ['BIEN'])
-            ->when($term !== '', fn ($query) => $query->where(function ($query) use ($term) {
+            ->when($term !== '' && stripos('PRODUCTO', $term) === false, fn ($query) => $query->where(function ($query) use ($term) {
                 $query->where('p.codigo', 'ilike', "%{$term}%")
                     ->orWhere('p.descripcion', 'ilike', "%{$term}%");
             }))
@@ -375,7 +376,8 @@ class TicketClinicoController extends Controller
         unset($payment);
         $paymentValidator = validator(['payments' => $payments], [
             'payments' => 'present|array',
-            'payments.*.mediopago_id' => ['required', 'integer', Rule::exists('mediopago', 'id')->where('situacion', true)->whereNull('deleted_at')],
+            'payments.*.tipo' => 'nullable|in:Pagado,Deuda',
+            'payments.*.mediopago_id' => 'nullable|integer',
             'payments.*.monto' => 'required|numeric|gt:0|max:999999.99',
             'payments.*.numero' => 'nullable|string|max:100',
             'payments.*.notas' => 'nullable|string|max:255',
@@ -384,6 +386,19 @@ class TicketClinicoController extends Controller
         ]);
         if ($paymentValidator->fails()) {
             throw \Illuminate\Validation\ValidationException::withMessages(['detalles_movimientos_json' => 'Revisa los importes y medios de pago.']);
+        }
+        $deudaSinVencimiento = collect($payments)->contains(fn ($payment) =>
+            strcasecmp((string) ($payment['tipo'] ?? 'Pagado'), 'Deuda') === 0
+            && empty($payment['fecha_vencimiento'])
+        );
+        if ($deudaSinVencimiento) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['detalles_movimientos_json' => 'Indica la fecha de vencimiento de cada deuda para registrarla en cuentas por cobrar.']);
+        }
+        $metodosPagados = collect($payments)->filter(fn ($payment) => strcasecmp((string) ($payment['tipo'] ?? 'Pagado'), 'Deuda') !== 0);
+        $metodosIds = $metodosPagados->pluck('mediopago_id')->filter()->unique();
+        if ($metodosPagados->contains(fn ($payment) => empty($payment['mediopago_id']))
+            || Mediopago::where('situacion', true)->whereNull('deleted_at')->whereIn('id', $metodosIds)->count() !== $metodosIds->count()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['detalles_movimientos_json' => 'Selecciona un medio de pago activo para cada importe pagado.']);
         }
         $paymentTotal = round(collect($payments)->sum(fn ($payment) => (float) ($payment['monto'] ?? 0)), 2);
         $ticketTotal = round(collect($data['detalles'])->sum(function ($line) {
@@ -613,6 +628,7 @@ class TicketClinicoController extends Controller
                     if (!empty($item['pos'])) $cashDetail->update(['pos_id' => Pasarelapago::where('descripcion', trim($item['pos']))->value('id'), 'pos' => trim($item['pos'])]);
                 }
             }
+            app(CuentaCobrarpagarService::class)->sincronizarDesdeMovcajaId($cash->id);
             if ($document->abreviatura !== 'T') {
                 $invoiceDetails = collect($prepared)->map(fn ($detail) => [
                     'producto_id' => $detail['producto_id'],

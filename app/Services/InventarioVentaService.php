@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\DetMovventum;
 use App\Models\Kardex;
 use App\Models\Listaunidad;
+use App\Models\LoteProducto;
 use App\Models\Movventum;
 use App\Models\Movimiento;
 use App\Models\Producto;
@@ -48,6 +49,24 @@ class InventarioVentaService
         }
 
         $before = (float) $stock->stockbase;
+        $lotes = LoteProducto::where('producto_id', $product->id)->where('sucursal_id', $sale->sucursal_id)
+            ->where('situacion', 'A')->where('cantidad_disponible', '>', 0)->whereDate('fecha_vencimiento', '>=', now()->toDateString())
+            ->orderBy('fecha_vencimiento')->orderBy('id')->lockForUpdate()->get();
+        $tieneControlLotes = LoteProducto::where('producto_id', $product->id)->where('sucursal_id', $sale->sucursal_id)->exists();
+        $asignaciones = [];
+        if ($tieneControlLotes) {
+            $pendiente = $baseQuantity;
+            foreach ($lotes as $lote) {
+                if ($pendiente <= 0.000001) break;
+                $tomar = min($pendiente, (float) $lote->cantidad_disponible);
+                if ($tomar <= 0) continue;
+                $asignaciones[] = [$lote, $tomar];
+                $pendiente -= $tomar;
+            }
+            if ($pendiente > 0.000001) {
+                throw ValidationException::withMessages(['detalles_json' => "Stock por lote vigente insuficiente para {$product->descripcion}. Faltan {$pendiente} unidades; no se venderán unidades vencidas ni sin lote."]);
+            }
+        }
         $stock->stockbase = $before - $baseQuantity;
         $stock->save();
         $price = (float) ($line['precio_compra'] ?? 0);
@@ -56,19 +75,30 @@ class InventarioVentaService
                 ->where('sucursal_id', $sale->sucursal_id)->value('preciocompra') ?? 0);
         }
 
-        Kardex::create([
-            'detalle_id' => $detail->id, 'producto_id' => $product->id, 'json_producto' => json_encode($product),
+        $partes = $asignaciones ?: [[null, $baseQuantity]];
+        $stockTrasParte = $before;
+        foreach ($partes as [$lote, $cantidadParte]) {
+            $stockDespuesParte = $stockTrasParte - $cantidadParte;
+            if ($lote) {
+                $lote->cantidad_disponible = (float) $lote->cantidad_disponible - $cantidadParte;
+                $lote->save();
+            }
+            $cantidadUnidad = $cantidadParte / $factor;
+            Kardex::create([
+            'detalle_id' => $detail->id, 'producto_id' => $product->id, 'lote_producto_id' => $lote?->id, 'json_producto' => json_encode($product),
             'unidad_id' => $unit->id, 'json_listaunidad' => json_encode([
                 'unidad_nombre' => $unit->descripcion, 'unidadbase_id' => $product->unidadbase_id,
                 'unidadbase_nombre' => Unidad::whereKey($product->unidadbase_id)->value('descripcion'), 'formula' => $factor,
             ]),
-            'cantidad' => $quantity, 'unidadbase_id' => $product->unidadbase_id, 'cantidadbase' => $baseQuantity,
+            'cantidad' => $cantidadUnidad, 'unidadbase_id' => $product->unidadbase_id, 'cantidadbase' => $cantidadParte,
             'preciounitario' => $price, 'moneda' => $sale->moneda ?: 'PEN', 'tipocambio' => $sale->tipocambio ?: 1,
-            'total' => $price * $quantity, 'fecha' => $movement->fecha, 'situacion' => 'A',
+            'total' => $price * $cantidadUnidad, 'fecha' => $movement->fecha, 'situacion' => 'A',
             'usuario_id' => $user->id, 'usuario' => $user->name, 'movimiento_id' => $movement->id,
             'tipomovimiento_id' => $movement->tipomovimiento_id, 'tipodocumento_id' => $movement->tipodocumento_id,
-            'sucursal_id' => $sale->sucursal_id, 'stockanterior' => $before, 'stockactual' => $stock->stockbase,
-        ]);
+            'sucursal_id' => $sale->sucursal_id, 'stockanterior' => $stockTrasParte, 'stockactual' => $stockDespuesParte,
+            ]);
+            $stockTrasParte = $stockDespuesParte;
+        }
     }
 
     public function revertirSalida(Movventum $sale, Movimiento $movement): bool
@@ -90,6 +120,10 @@ class InventarioVentaService
             $stock->stockbase = $before + $quantity;
             $stock->save();
             foreach ($group as $item) $item->update(['situacion' => 'D', 'stockanterior' => $before, 'stockactual' => $stock->stockbase]);
+            foreach ($group->whereNotNull('lote_producto_id') as $item) {
+                $lote = LoteProducto::whereKey($item->lote_producto_id)->lockForUpdate()->first();
+                if ($lote) $lote->increment('cantidad_disponible', (float) $item->cantidadbase);
+            }
         }
         return true;
     }

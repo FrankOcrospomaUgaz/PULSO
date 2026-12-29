@@ -14,6 +14,7 @@ use App\Models\DetCuentaCobrarpagar;
 use App\Models\Igv;
 use App\Models\Kardex;
 use App\Models\Listaunidad;
+use App\Models\LoteProducto;
 use App\Models\Mediopago;
 use App\Models\Movcaja;
 use App\Models\Movcompra;
@@ -229,8 +230,21 @@ class MovcompraController extends Controller
             $detalles = json_decode($request->detalles_json, true);
             $validadorVencimientos = Validator::make(['detalles' => $detalles], [
                 'detalles' => 'required|array',
+                'detalles.*.lote' => 'nullable|string|max:100',
                 'detalles.*.fecha_vencimiento' => 'nullable|date',
             ]);
+            foreach ($detalles as $i => $detalle) {
+                if ((trim((string) ($detalle['lote'] ?? '')) === '') !== (empty($detalle['fecha_vencimiento']))) {
+                    $validadorVencimientos->errors()->add("detalles.{$i}.lote", 'Registra juntos el código de lote y la fecha de vencimiento.');
+                }
+                if ($request->afecta_kardex === 'S' && !empty($detalle['producto_id'])
+                    && (trim((string) ($detalle['lote'] ?? '')) === '' || empty($detalle['fecha_vencimiento']))) {
+                    $validadorVencimientos->errors()->add("detalles.{$i}.lote", 'Para ingresar existencias, registra el lote del fabricante y su vencimiento.');
+                }
+                if (!empty($detalle['fecha_vencimiento']) && $detalle['fecha_vencimiento'] < $request->fecha_compra) {
+                    $validadorVencimientos->errors()->add("detalles.{$i}.fecha_vencimiento", 'El producto ya está vencido en la fecha de compra.');
+                }
+            }
             if ($validadorVencimientos->fails()) {
                 DB::rollBack();
                 return response()->json(['success' => false, 'errors' => $validadorVencimientos->errors()], 422);
@@ -749,7 +763,7 @@ class MovcompraController extends Controller
                 $this->registrarVencimientoProductoSucursal($relProductoSucursal, (string) $detalle['fecha_vencimiento']);
             }
 
-            DetMovcompra::create([
+            $detalleCompra = DetMovcompra::create([
                 'movcompra_id' => $movcompra->id,
                 'tipo_detalle' => $request->tipo_detalle,
                 'codigo' => $detalle['codigo'] ?? '',
@@ -764,6 +778,17 @@ class MovcompraController extends Controller
                 'situacion' => 'E',
                 'sucursal_id' => $sucursalId,
             ]);
+            if ($request->afecta_kardex === 'S' && $productoId && !empty($detalle['lote']) && !empty($detalle['fecha_vencimiento'])) {
+                $producto = Producto::findOrFail($productoId);
+                $factor = $this->factorUnidadBase($productoId, $unidad?->id ?? 1, (int) $producto->unidadbase_id);
+                LoteProducto::create([
+                    'producto_id' => $productoId, 'sucursal_id' => $sucursalId,
+                    'det_movcompra_id' => $detalleCompra->id, 'unidadbase_id' => $producto->unidadbase_id,
+                    'codigo_lote' => trim($detalle['lote']), 'fecha_vencimiento' => $detalle['fecha_vencimiento'],
+                    'fecha_ingreso' => $request->fecha_compra, 'cantidad_inicial' => $cantidad * $factor,
+                    'cantidad_disponible' => $cantidad * $factor, 'situacion' => 'A',
+                ]);
+            }
         }
     }
 
@@ -774,7 +799,8 @@ class MovcompraController extends Controller
         $usuario,
         Request $request
     ): void {
-        foreach ($detalles as $detalle) {
+        $detallesCompra = DetMovcompra::where('movcompra_id', $movcompra->id)->orderBy('id')->get();
+        foreach ($detalles as $indiceDetalle => $detalle) {
             $productoCandidate = $detalle['producto_id'] ?? null;
             $productoId = is_numeric($productoCandidate) ? (int) $productoCandidate : null;
             if (!$productoId) {
@@ -807,8 +833,13 @@ class MovcompraController extends Controller
             $stockProducto->stockbase = $stockAnterior + $cantidadBase;
             $stockProducto->save();
 
+            $lote = !empty($detalle['lote']) && isset($detallesCompra[$indiceDetalle])
+                ? LoteProducto::where('det_movcompra_id', $detallesCompra[$indiceDetalle]->id)->first()
+                : null;
+
             Kardex::create([
                 'producto_id' => $productoId,
+                'lote_producto_id' => $lote?->id,
                 'json_producto' => json_encode($producto),
                 'unidad_id' => $unidadId,
                 'json_listaunidad' => json_encode(['unidad_nombre' => $unidad?->descripcion ?? '', 'formula' => $factor]),
@@ -871,7 +902,20 @@ class MovcompraController extends Controller
             if ($before + 0.000001 < $quantity) throw new \RuntimeException('No se puede editar/anular la compra: parte de ese stock ya fue consumido.');
             $stock->stockbase = $before - $quantity;
             $stock->save();
-            foreach ($group as $item) $item->update(['situacion' => 'D']);
+            foreach ($group as $item) {
+                if ($item->lote_producto_id) {
+                    $lote = LoteProducto::whereKey($item->lote_producto_id)->lockForUpdate()->first();
+                    if ($lote && (float) $lote->cantidad_disponible + 0.000001 < (float) $item->cantidadbase) {
+                        throw new \RuntimeException('No se puede editar/anular la compra: el lote '.$lote->codigo_lote.' ya tuvo salidas.');
+                    }
+                    if ($lote) {
+                        $lote->cantidad_disponible = max(0, (float) $lote->cantidad_disponible - (float) $item->cantidadbase);
+                        $lote->situacion = 'D';
+                        $lote->save();
+                    }
+                }
+                $item->update(['situacion' => 'D']);
+            }
         }
         return true;
     }

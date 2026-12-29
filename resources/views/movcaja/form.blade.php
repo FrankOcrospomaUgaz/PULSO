@@ -529,7 +529,7 @@
 </div>
 
 <!-- Modal para Detalle de Caja -->
-<div id="detalleModal" class="modal modal-bottom-sheet" style="width: 100%; border-radius: 0%; bottom: 0;">
+<div id="detalleModal" class="modal bottom-sheet" style="width: 100%; border-radius: 0%; bottom: 0;">
     <div class="modal-content">
         <div class="row without-top">
 

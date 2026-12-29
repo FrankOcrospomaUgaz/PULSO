@@ -62,7 +62,7 @@ class Kardex extends Model
      *
      * @var array
      */
-    protected $fillable = ['detalle_id', 'producto_id', 'json_producto', 'unidad_id', 'json_listaunidad', 'cantidad', 'unidadbase_id', 'cantidadbase', 'preciounitario', 'moneda', 'tipocambio', 'total', 'fecha', 'situacion', 'usuario_id', 'usuario', 'movimiento_id', 'tipomovimiento_id', 'tipodocumento_id', 'sucursal_id', 'stockanterior', 'stockactual'];
+    protected $fillable = ['detalle_id', 'producto_id', 'lote_producto_id', 'json_producto', 'unidad_id', 'json_listaunidad', 'cantidad', 'unidadbase_id', 'cantidadbase', 'preciounitario', 'moneda', 'tipocambio', 'total', 'fecha', 'situacion', 'usuario_id', 'usuario', 'movimiento_id', 'tipomovimiento_id', 'tipodocumento_id', 'sucursal_id', 'stockanterior', 'stockactual'];
 
 
     /**

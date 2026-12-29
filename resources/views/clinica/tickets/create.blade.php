@@ -200,7 +200,7 @@
                                     <div class="col s12 l8 ticket-payment-table-column">
                                         <div class="table-wrapper"><div class="table-scroll">
                                         <table class="highlight striped centered data-table-2 ticket-payment-table" id="tabla-medios-pago" style="width:100%">
-                                            <thead class="thead-custom"><tr style="color:white"><th>Tipo</th><th>Monto</th><th>Medio</th><th>Detalles</th><th>Notas</th><th><button type="button" class="btn btn-small green white ticket-add-payment" style="border-radius:50%;color:black;position:relative" onclick="cambiaragregar()" aria-label="Agregar medio de pago"><i class="material-icons" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)">add</i></button></th></tr></thead>
+                                            <thead class="thead-custom"><tr style="color:white"><th>Tipo</th><th>Monto</th><th>Medio</th><th>Detalles</th><th>F. venc.</th><th>Notas</th><th><button type="button" class="btn btn-small green white ticket-add-payment" style="border-radius:50%;color:black;position:relative" onclick="cambiaragregar()" aria-label="Agregar medio de pago"><i class="material-icons" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)">add</i></button></th></tr></thead>
                                             <tbody id="detalle-movcaja"></tbody>
                                         </table>
                                         </div></div>
@@ -227,4 +227,57 @@
         </div>
     </div>
 </div></div></div></div>
+<div id="ticket-payment-edit-modal" class="modal bottom-sheet ticket-payment-edit-sheet">
+    <div class="modal-content">
+        <h4 class="center">Detalle de caja</h4>
+        <div class="row">
+            <div class="input-field col s12 m2">
+                <select id="ticket-payment-edit-type" onchange="cambiarTipoPagoTicket()"><option value="Pagado">Pagado</option><option value="Deuda">Deuda</option></select>
+                <label for="ticket-payment-edit-type">Tipo</label>
+            </div>
+            <div class="input-field col s12 m2">
+                <input id="ticket-payment-edit-amount" type="number" min="0.01" step="0.01" inputmode="decimal">
+                <label for="ticket-payment-edit-amount" class="active">Monto</label>
+            </div>
+            <div class="input-field col s12 m2 custom-dropdown" id="ticket-payment-edit-method-wrap">
+                <select id="ticket-payment-edit-method" onchange="mostrarSelectsTicketPago(this)">
+                    @foreach ($medio_pagos as $medio_pago)<option value="{{ $medio_pago->id }}" data-descripcion="{{ $medio_pago->descripcion }}">{{ $medio_pago->descripcion }}</option>@endforeach
+                </select>
+                <label for="ticket-payment-edit-method">Medio de pago</label>
+            </div>
+            <div class="input-field col s12 m2 custom-dropdown" id="ticket-payment-edit-pos-wrap" style="display:none">
+                <select id="ticket-payment-edit-pos">@foreach ($pos as $item)<option value="{{ $item->id }}">{{ $item->descripcion }}</option>@endforeach</select>
+                <label for="ticket-payment-edit-pos">P.O.S.</label>
+            </div>
+            <div class="input-field col s12 m2 custom-dropdown" id="ticket-payment-edit-card-wrap" style="display:none">
+                <select id="ticket-payment-edit-card">@foreach ($tarjetas as $item)<option value="{{ $item->id }}">{{ $item->descripcion }} - {{ $item->tipo === 'C' ? 'Crédito' : 'Débito' }}</option>@endforeach</select>
+                <label for="ticket-payment-edit-card">Tarjeta</label>
+            </div>
+            <div class="input-field col s12 m2 custom-dropdown" id="ticket-payment-edit-bank-wrap" style="display:none">
+                <select id="ticket-payment-edit-bank">@foreach ($bancos as $item)<option value="{{ $item->id }}">{{ $item->descripcion }}</option>@endforeach</select>
+                <label for="ticket-payment-edit-bank">Banco</label>
+            </div>
+            <div class="input-field col s12 m2 custom-dropdown" id="ticket-payment-edit-wallet-wrap" style="display:none">
+                <select id="ticket-payment-edit-wallet">@foreach ($billeteras as $item)<option value="{{ $item->id }}">{{ $item->descripcion }}</option>@endforeach</select>
+                <label for="ticket-payment-edit-wallet">Billetera</label>
+            </div>
+            <div class="input-field col s12 m2" id="ticket-payment-edit-number-wrap" style="display:none">
+                <input id="ticket-payment-edit-number" type="text">
+                <label for="ticket-payment-edit-number">Nro. operación</label>
+            </div>
+            <div class="input-field col s12 m2" id="ticket-payment-edit-due-wrap" style="display:none">
+                <input id="ticket-payment-edit-due" type="date">
+                <label for="ticket-payment-edit-due" class="active">Fecha de vencimiento</label>
+            </div>
+            <div class="input-field col s12 m4">
+                <textarea id="ticket-payment-edit-notes" class="materialize-textarea"></textarea>
+                <label for="ticket-payment-edit-notes">Notas</label>
+            </div>
+        </div>
+    </div>
+    <div class="modal-footer right-align">
+        <button type="button" class="btn" onclick="guardarPagoTicketClinico()"><i class="material-icons left">save</i>Guardar</button>
+        <button type="button" class="modal-close btn-flat">Cancelar</button>
+    </div>
+</div>
 @endsection

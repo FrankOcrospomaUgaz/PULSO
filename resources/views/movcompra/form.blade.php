@@ -8,11 +8,11 @@
                 <select name="tipodocumento_id" id="tipodocumento_id" class="validate"
                     onchange="cambiarTipoDocCompra(this.value);" {{ isset($movcompra->id) ? 'disabled' : '' }}>
                     @foreach ($tiposDocumento as $tipoDocumento)
-                        <option value="{{ $tipoDocumento->id }}"
-                            data-abreviatura="{{ $tipoDocumento->abreviatura }}"
-                            {{ ($tipoDocumentoPredeterminado->id ?? '') == $tipoDocumento->id ? 'selected' : '' }}>
-                            {{ $tipoDocumento->nombre }}
-                        </option>
+<option value="{{ $tipoDocumento->id }}"
+data-abreviatura="{{ $tipoDocumento->abreviatura }}"
+{{ ($tipoDocumentoPredeterminado->id ?? '') == $tipoDocumento->id ? 'selected' : '' }}>
+{{ $tipoDocumento->nombre }}
+</option>
                     @endforeach
                 </select>
                 <label for="tipodocumento_id">Tipo</label>
@@ -37,12 +37,35 @@
                 <label for="fecha_compra" class="active">Fecha de compra</label>
             </div>
 
-            <div class="input-field col s12 m4">
+            <div class="input-field col s12 m3">
                 <select name="tipo_detalle" id="tipo_detalle_compra" onchange="toggleBotonAgregarCompra();">
                     <option value="DETALLADO" {{ old('tipo_detalle', $movcompra->tipo_detalle ?? 'DETALLADO') == 'DETALLADO' ? 'selected' : '' }}>Compra detallada</option>
                     <option value="GLOSA" {{ old('tipo_detalle', $movcompra->tipo_detalle ?? '') == 'GLOSA' ? 'selected' : '' }}>Compra por glosa</option>
                 </select>
                 <label for="tipo_detalle_compra">Tipo de compra</label>
+            </div>
+            <div class="col s12 m3 compra-opcion-checkbox">
+                <label>
+                    <input type="checkbox" id="incluye_igv" value="S"
+                        {{ old('incluye_igv', isset($movcompra->id) ? $movcompra->getRawOriginal('incluye_igv') : 'S') === 'S' ? 'checked' : '' }}
+                        onchange="actualizarTotalesCompra();" />
+                    <span>Incluye IGV</span>
+                </label>
+            </div>
+            <div class="col s12 m3 compra-opcion-checkbox">
+                <label>
+                    <input type="checkbox" id="afecta_caja" value="S"
+                        {{ old('afecta_caja', 'S') === 'S' ? 'checked' : '' }}
+                        onchange="toggleSeccionCajaCompra();" />
+                    <span>Egreso en caja</span>
+                </label>
+            </div>
+            <div class="col s12 m3 compra-opcion-checkbox">
+                <label>
+                    <input type="checkbox" id="afecta_kardex" value="S"
+                        {{ old('afecta_kardex', isset($movcompra->id) ? $movcompra->getRawOriginal('afecta_kardex') : 'S') === 'S' ? 'checked' : '' }} />
+                    <span>Movimiento de stock</span>
+                </label>
             </div>
         </div>
 
@@ -64,6 +87,7 @@
                                     <th class="no-hide">IGV</th>
                                     <th class="no-hide">P. unit.</th>
                                     <th class="no-hide">Importe</th>
+                                    <th>Lote proveedor</th>
                                     <th>Vencimiento</th>
                                     <th>Notas</th>
                                     <th class="center all">
@@ -93,6 +117,7 @@
                                         <td><span class="inpt-cantidad-mc igv">{{ number_format($igvLinea, 2) }}</span></td>
                                         <td><span class="inpt-cantidad-mc precio-unitario">{{ number_format($precioUnitario, 2) }}</span></td>
                                         <td><span class="inpt-cantidad-mc precio-total">{{ number_format($detalle->monto, 2) }}</span></td>
+                                        <td><input type="text" class="codigo-lote" maxlength="100" value="{{ $jsonProducto['lote'] ?? '' }}" placeholder="Lote" style="width:120px" onclick="event.stopPropagation();" onchange="sincronizarDetallesCompraDesdeTabla();"></td>
                                         <td><input type="date" class="fecha-vencimiento" value="{{ $jsonProducto['fecha_vencimiento'] ?? $jsonProducto['fechavencimiento'] ?? '' }}" onclick="event.stopPropagation();" onchange="sincronizarDetallesCompraDesdeTabla();"></td>
                                         <td>{{ $detalle->comentario }}</td>
                                         <td>
@@ -111,14 +136,6 @@
         </div>
 
         <div class="row without-tb">
-            <div class="col s12 m6">
-                <label>
-                    <input type="checkbox" id="incluye_igv" value="S"
-                        {{ old('incluye_igv', isset($movcompra->id) ? $movcompra->getRawOriginal('incluye_igv') : 'N') === 'S' ? 'checked' : '' }}
-                        onchange="actualizarTotalesCompra();" />
-                    <span>Incluye IGV</span>
-                </label>
-            </div>
             <div class="col s12 m6 right-align">
                 <label>
                     <input type="radio" name="moneda" id="moneda_pen" value="PEN"
@@ -162,11 +179,6 @@
                 <label for="notas_compra">Notas a la compra</label>
             </div>
             <div class="col s12 m4">
-                <label>
-                    <input type="checkbox" id="afecta_kardex" value="S"
-                        {{ old('afecta_kardex', isset($movcompra->id) ? $movcompra->getRawOriginal('afecta_kardex') : 'S') === 'S' ? 'checked' : '' }} />
-                    <span>Genera movimiento de stock</span>
-                </label>
                 <div class="input-field">
                     <select name="sucursal_destino_id" id="sucursal_destino_id" disabled>
                         <option value="{{ $sucursal_id }}">{{ $sucursal->descripcion ?? 'Sucursal actual' }}</option>
@@ -216,14 +228,6 @@
             </div>
 
             @if (!isset($movcompra->id))
-                <div class="col s12">
-                    <label>
-                        <input type="checkbox" id="afecta_caja" value="S" checked
-                            onchange="toggleSeccionCajaCompra();" />
-                        <span>Genera egreso en caja</span>
-                    </label>
-                </div>
-
                 <div id="seccion-caja-compra">
                     <div class="input-field col s12 m6">
                         <select name="caja_id" id="caja_id">
