@@ -843,6 +843,16 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     });
+    $(document).off('click.farmaciaLotesCard', '.farmacia-lote-card-link');
+    $(document).on('click.farmaciaLotesCard', '.farmacia-lote-card-link', function (event) {
+        event.preventDefault();
+        cargarContenidoDinamicamente(this.href).catch(error => {
+            console.error('Error al aplicar el filtro de la tarjeta de farmacia:', error);
+            if (typeof mostrarMensajeError === 'function') {
+                mostrarMensajeError('No se pudo aplicar el filtro de vencimiento.');
+            }
+        });
+    });
     // Llama a reinicializarDataTables después de cargar el contenido dinámico o al inicializar la página
     reinicializarDataTables();
     if (esUrlIndiceHabitacion(window.location.pathname)) {

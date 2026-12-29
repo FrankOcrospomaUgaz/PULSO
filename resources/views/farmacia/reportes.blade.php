@@ -167,13 +167,14 @@
                                     $expiry = $item->fechavencimiento ? \Carbon\Carbon::parse($item->fechavencimiento) : null;
                                     $entryDate = $item->fecha_ingreso ? \Carbon\Carbon::parse($item->fecha_ingreso) : null;
                                     $purchaseDate = $item->compra_fecha ? \Carbon\Carbon::parse($item->compra_fecha) : null;
+                                    $lotCode = $item->codigo_lote ?: 'Sin lote';
                                 @endphp
                                 <tr>
                                     <td class="dtr-control"></td>
                                     <td>{{ $item->codigo }}</td>
-                                    <td class="farmacia-lote-product"><strong>{{ $item->descripcion }}</strong></td>
+                                    <td class="farmacia-lote-product"><strong>{!! nl2br(e(wordwrap($item->descripcion, 24, "\n", true))) !!}</strong></td>
                                     <td>{{ $item->laboratorio ?: '—' }}</td>
-                                    <td><strong>{{ $item->codigo_lote ?: 'Sin lote' }}</strong></td>
+                                    <td><strong>{!! nl2br(e(wordwrap($lotCode, 13, "\n", true))) !!}</strong></td>
                                     <td>{{ number_format((float) $item->cantidad_inicial, 2) }} {{ $item->unidad }}</td>
                                     <td><strong>{{ number_format((float) $item->stock_lote, 2) }} {{ $item->unidad }}</strong></td>
                                     <td>{{ number_format((float) ($item->stock_producto ?? 0), 2) }} {{ $item->unidad }}</td>
