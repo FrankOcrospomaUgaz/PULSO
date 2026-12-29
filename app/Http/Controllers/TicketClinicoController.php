@@ -171,13 +171,20 @@ class TicketClinicoController extends Controller
     {
         $branch = $this->sucursal($request);
         $patient = PacienteClinico::where('sucursal_id', $branch)->with('persona.personamaestro')->findOrFail($paciente);
+        $timeline = $this->historiaClinicaTimeline($patient, $branch);
+
+        return view('clinica.historia', compact('patient', 'timeline'));
+    }
+
+    private function historiaClinicaTimeline(PacienteClinico $patient, int $branch)
+    {
         $appointments = CitaClinica::with(['profesional', 'servicio', 'ticket.atencionClinica', 'ticket.venta'])
             ->where('sucursal_id', $branch)->where('paciente_id', $patient->id)->get();
         $appointmentsWithoutEncounter = $appointments->reject(fn ($appointment) => $appointment->ticket?->atencionClinica);
         $encounters = AtencionClinica::with(['profesional', 'servicio', 'cita', 'ticket.detalles', 'ticket.venta'])
             ->where('sucursal_id', $branch)->where('paciente_id', $patient->id)->get();
 
-        $timeline = $appointmentsWithoutEncounter->map(fn ($appointment) => [
+        return $appointmentsWithoutEncounter->map(fn ($appointment) => [
             'tipo' => 'Cita', 'fecha' => $appointment->inicio,
             'estado' => str_replace('_', ' ', $appointment->estado),
             'profesional' => trim(($appointment->profesional?->nombres ?? '').' '.($appointment->profesional?->apellidos ?? '')) ?: 'No asignado',
@@ -192,8 +199,17 @@ class TicketClinicoController extends Controller
                 'motivo' => $encounter->motivo_consulta, 'atencion' => $encounter, 'ticket' => $encounter->ticket,
             ];
         }))->sortByDesc('fecha')->values();
+    }
 
-        return view('clinica.historia', compact('patient', 'timeline'));
+    public function historiaParaTicket(Request $request, int $paciente)
+    {
+        $branch = $this->sucursal($request);
+        $patient = PacienteClinico::where('sucursal_id', $branch)->findOrFail($paciente);
+        $timeline = $this->historiaClinicaTimeline($patient, $branch);
+
+        return response()->json([
+            'html' => view('clinica.partials.historia-timeline', ['timeline' => $timeline, 'showActions' => false])->render(),
+        ]);
     }
 
     public function index(Request $request)
@@ -278,7 +294,9 @@ class TicketClinicoController extends Controller
         $billeteras = Billeteradigital::where('situacion', true)->orderBy('orden')->get();
         $editing = false;
         $ticket = null;
-        return view('clinica.tickets.create', compact('pacientes', 'servicios', 'profesionales', 'serviceOptions', 'professionalOptions', 'editing', 'ticket', 'cita', 'cajas', 'cajaSeleccionada', 'tiposDocumento', 'tipoDocumentoPredeterminado', 'medio_pagos', 'pos', 'tarjetas', 'bancos', 'billeteras', 'branch'));
+        $pacienteSeleccionado = $pacientes->firstWhere('id', old('paciente_id', $cita?->paciente_id));
+        $patientHistoryTimeline = $pacienteSeleccionado ? $this->historiaClinicaTimeline($pacienteSeleccionado, $branch) : collect();
+        return view('clinica.tickets.create', compact('pacientes', 'servicios', 'profesionales', 'serviceOptions', 'professionalOptions', 'editing', 'ticket', 'cita', 'cajas', 'cajaSeleccionada', 'tiposDocumento', 'tipoDocumentoPredeterminado', 'medio_pagos', 'pos', 'tarjetas', 'bancos', 'billeteras', 'branch', 'pacienteSeleccionado', 'patientHistoryTimeline'));
     }
 
     public function edit(Request $request, int $id)
@@ -311,7 +329,9 @@ class TicketClinicoController extends Controller
         $bancos = Banco::where('situacion', true)->orderBy('descripcion')->get();
         $billeteras = Billeteradigital::where('situacion', true)->orderBy('orden')->get();
         $editing = true;
-        return view('clinica.tickets.create', compact('pacientes', 'servicios', 'profesionales', 'serviceOptions', 'professionalOptions', 'editing', 'ticket', 'cita', 'atencionClinica', 'cajas', 'cajaSeleccionada', 'tiposDocumento', 'tipoDocumentoPredeterminado', 'medio_pagos', 'pos', 'tarjetas', 'bancos', 'billeteras', 'branch'));
+        $pacienteSeleccionado = $pacientes->firstWhere('id', $ticket->paciente_id);
+        $patientHistoryTimeline = $pacienteSeleccionado ? $this->historiaClinicaTimeline($pacienteSeleccionado, $branch) : collect();
+        return view('clinica.tickets.create', compact('pacientes', 'servicios', 'profesionales', 'serviceOptions', 'professionalOptions', 'editing', 'ticket', 'cita', 'atencionClinica', 'cajas', 'cajaSeleccionada', 'tiposDocumento', 'tipoDocumentoPredeterminado', 'medio_pagos', 'pos', 'tarjetas', 'bancos', 'billeteras', 'branch', 'pacienteSeleccionado', 'patientHistoryTimeline'));
     }
 
     public function store(Request $request)

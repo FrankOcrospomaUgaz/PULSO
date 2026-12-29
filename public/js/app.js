@@ -837,6 +837,25 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Ahora registrar el evento de nuevo
         $(document).on('click', '.pagination a', function (event) {
+            // Los catálogos clínicos reemplazan la vista completa para actualizar
+            // también el contador, los filtros y los enlaces de página vigentes.
+            // Si cae en el manejador genérico de abajo, solo cambia la tabla y
+            // la paginación queda apuntando a la página anterior.
+            if ($(this).closest('.clinica-crud-pagination').length) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                const destino = $(this).attr('href');
+                if (destino) {
+                    cargarContenidoDinamicamente(destino).catch(error => {
+                        console.error('Error al cambiar de página del catálogo clínico:', error);
+                        if (typeof mostrarMensajeError === 'function') {
+                            mostrarMensajeError('No se pudo cargar la página seleccionada.');
+                        }
+                    });
+                }
+                return;
+            }
+
             event.preventDefault();
             let url = $(this).attr('href');
 
@@ -8350,6 +8369,7 @@ function actualizarSeleccionAutocompleteClinico(inputId, item) {
             if (historyPanel) historyPanel.hidden = false;
             if (antecedents) antecedents.textContent = item.antecedentes || 'Sin antecedentes registrados';
             if (allergies) allergies.textContent = item.alergias || 'Sin alergias registradas';
+            cargarHistoriaClinicaTicket(item.id);
         }
         if (inputId === 'ticket-paciente-autocomplete') {
             const personInput = document.getElementById('ticket-persona-autocomplete');
@@ -8376,6 +8396,27 @@ function actualizarSeleccionAutocompleteClinico(inputId, item) {
 
     M.Autocomplete.getInstance(input)?.close();
     hidden.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+async function cargarHistoriaClinicaTicket(patientId) {
+    const timeline = document.getElementById('ticket-patient-timeline');
+    const selectedPatient = document.getElementById('ticket-paciente-id');
+    if (!timeline || !patientId) return;
+
+    const url = (timeline.dataset.urlTemplate || '').replace('__ID__', encodeURIComponent(patientId));
+    if (!url) return;
+    timeline.innerHTML = '<div class="clinica-history-loading"><span class="preloader-wrapper small active"><span class="spinner-layer spinner-teal-only"><span class="circle-clipper left"><span class="circle"></span></span><span class="gap-patch"><span class="circle"></span></span><span class="circle-clipper right"><span class="circle"></span></span></span></span><span>Cargando historia clínica…</span></div>';
+
+    try {
+        const response = await fetch(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+        if (!response.ok) throw new Error('No se pudo cargar la historia clínica.');
+        const data = await response.json();
+        if (String(selectedPatient?.value || '') !== String(patientId)) return;
+        timeline.innerHTML = data.html || '';
+    } catch (error) {
+        if (String(selectedPatient?.value || '') !== String(patientId)) return;
+        timeline.innerHTML = '<div class="clinica-history-empty is-error"><i class="fa-solid fa-triangle-exclamation"></i><div><strong>No se pudo cargar la historia</strong><span>Vuelve a seleccionar al paciente para intentarlo otra vez.</span></div></div>';
+    }
 }
 
 function inicializarAutocompletesClinicos(contenedor = document) {
@@ -13652,7 +13693,47 @@ function mostrarMensajeInterrogante(mensaje) {
     });
 }
 
-function mostrarMensajeError(mensaje = 'Ha ocurrido un error inesperado. Por favor, inténtelo nuevamente.') {
+async function textoDeError(mensaje) {
+    if (typeof Response !== 'undefined' && mensaje instanceof Response) {
+        let respuesta = null;
+        try {
+            respuesta = await mensaje.clone().json();
+        } catch (_) {
+            try { respuesta = await mensaje.clone().text(); } catch (_) { respuesta = null; }
+        }
+
+        if (typeof respuesta === 'string' && respuesta.trim()) return respuesta.trim();
+        if (respuesta && typeof respuesta === 'object') {
+            const errores = respuesta.errors;
+            if (errores && typeof errores === 'object') {
+                const primerError = Object.values(errores).flat().find(valor => typeof valor === 'string' && valor.trim());
+                if (primerError) return primerError;
+            }
+            if (typeof respuesta.message === 'string' && respuesta.message.trim()) return respuesta.message.trim();
+            if (typeof respuesta.error === 'string' && respuesta.error.trim()) return respuesta.error.trim();
+        }
+
+        return `La solicitud falló (${mensaje.status}${mensaje.statusText ? `: ${mensaje.statusText}` : ''}).`;
+    }
+
+    if (mensaje instanceof Error && mensaje.message) return mensaje.message;
+    if (typeof mensaje === 'string' && mensaje.trim()) return mensaje.trim();
+    if (mensaje && typeof mensaje === 'object') {
+        if (typeof mensaje.message === 'string' && mensaje.message.trim()) return mensaje.message.trim();
+        if (typeof mensaje.error === 'string' && mensaje.error.trim()) return mensaje.error.trim();
+        const errores = mensaje.errors;
+        if (errores && typeof errores === 'object') {
+            const primerError = Object.values(errores).flat().find(valor => typeof valor === 'string' && valor.trim());
+            if (primerError) return primerError;
+        }
+        try { return JSON.stringify(mensaje); } catch (_) { /* usa el mensaje genérico */ }
+    }
+
+    return 'Ha ocurrido un error inesperado. Por favor, inténtelo nuevamente.';
+}
+
+async function mostrarMensajeError(mensaje = 'Ha ocurrido un error inesperado. Por favor, inténtelo nuevamente.') {
+    mensaje = await textoDeError(mensaje);
     Swal.fire({
         icon: 'error',
         title: 'Error',

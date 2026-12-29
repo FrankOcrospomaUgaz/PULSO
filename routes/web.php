@@ -198,6 +198,7 @@ Route::get('/conceptos-pago-por-tipo/{tipo}', [App\Http\Controllers\ConceptoPago
     Route::put('/citas/{id}', [App\Http\Controllers\ClinicaController::class, 'actualizarCita'])->whereNumber('id')->name('citas.update');
     Route::get('/tickets-clinicos', [App\Http\Controllers\TicketClinicoController::class, 'index'])->name('tickets.index');
     Route::get('/pacientes-clinicos/{paciente}/historia', [App\Http\Controllers\TicketClinicoController::class, 'historia'])->whereNumber('paciente')->name('pacientes-clinicos.historia');
+    Route::get('/tickets-clinicos/pacientes/{paciente}/historia', [App\Http\Controllers\TicketClinicoController::class, 'historiaParaTicket'])->whereNumber('paciente')->name('tickets.patient-history');
     Route::get('/tickets-clinicos/create', [App\Http\Controllers\TicketClinicoController::class, 'create'])->name('tickets.create');
     Route::post('/tickets-clinicos', [App\Http\Controllers\TicketClinicoController::class, 'store'])->name('tickets.store');
     Route::get('/tickets-clinicos/{id}/pdf', [App\Http\Controllers\TicketClinicoController::class, 'pdf'])->whereNumber('id')->name('tickets.pdf');

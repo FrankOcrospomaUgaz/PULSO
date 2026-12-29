@@ -12,4 +12,9 @@ class LoteProducto extends Model
     protected $table = 'lote_producto';
     protected $fillable = ['producto_id', 'sucursal_id', 'det_movcompra_id', 'unidadbase_id', 'codigo_lote', 'fecha_vencimiento', 'fecha_ingreso', 'cantidad_inicial', 'cantidad_disponible', 'situacion'];
     protected $casts = ['fecha_vencimiento' => 'date', 'fecha_ingreso' => 'date'];
+
+    public function unidadbase()
+    {
+        return $this->belongsTo(Unidad::class, 'unidadbase_id', 'id');
+    }
 }

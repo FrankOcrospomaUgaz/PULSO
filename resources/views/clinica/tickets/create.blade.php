@@ -86,19 +86,13 @@
                                         <label for="ticket-paciente-autocomplete" class="active">Paciente</label>
                                     </div>
                                     <div class="col s12" id="ticket-patient-history" @if(!$pacienteSeleccionado) hidden @endif>
-                                        <div class="card-panel blue lighten-5" style="margin-top:0">
-                                            <strong><i class="fa-solid fa-file-medical"></i> Historia base del paciente</strong>
-                                            <div class="row" style="margin:8px 0 0">
-                                                <div class="col s12 m4"><strong>N.º historia:</strong> <span id="ticket-patient-history-code">{{ $pacienteSeleccionado?->codigo_historia ?: 'Se genera al guardar' }}</span></div>
-                                                <div class="col s12 m4"><strong>Ocupación:</strong> <span id="ticket-patient-occupation">{{ $pacienteSeleccionado?->ocupacion ?: 'No registrada' }}</span></div>
-                                                <div class="col s12 m4"><strong>Estado civil:</strong> <span id="ticket-patient-civil-status">{{ $pacienteSeleccionado?->estado_civil ?: 'No especificado' }}</span></div>
-                                                <div class="col s12 m4"><strong>Teléfono alternativo:</strong> <span id="ticket-patient-phone">{{ $pacienteSeleccionado?->telefono_secundario ?: 'No registrado' }}</span></div>
-                                                <div class="col s12 m4"><strong>Familiar responsable:</strong> <span id="ticket-patient-responsible">{{ $pacienteSeleccionado?->familiar_responsable ?: 'No registrado' }}</span></div>
-                                                <div class="col s12 m4"><strong>Derivado por:</strong> <span id="ticket-patient-referral">{{ $pacienteSeleccionado?->derivado_por ?: 'No registrado' }}</span></div>
-                                                <div class="col s12 m6"><strong>Antecedentes:</strong> <span id="ticket-patient-antecedents">{{ $pacienteSeleccionado?->antecedentes ?: 'Sin antecedentes registrados' }}</span></div>
-                                                <div class="col s12 m6"><strong>Alergias:</strong> <span id="ticket-patient-allergies">{{ $pacienteSeleccionado?->alergias ?: 'Sin alergias registradas' }}</span></div>
+                                        @include('clinica.partials.datos-medicos-generales', ['patient' => $pacienteSeleccionado ?? new \App\Models\PacienteClinico(), 'ticketMode' => true])
+                                        <section class="clinica-ticket-history-section" aria-label="Historia clínica completa">
+                                            <div class="clinica-ticket-history-heading"><i class="fa-solid fa-clock-rotate-left"></i><h6>Historia clínica completa</h6></div>
+                                            <div id="ticket-patient-timeline" data-url-template="{{ route('tickets.patient-history', ['paciente' => '__ID__']) }}" aria-live="polite">
+                                                @include('clinica.partials.historia-timeline', ['timeline' => $patientHistoryTimeline ?? collect(), 'showActions' => false])
                                             </div>
-                                        </div>
+                                        </section>
                                     </div>
                                     <div class="col s12 m6 l4 input-field">
                                         <select id="ticket-tipo" name="tipo_paciente" required>

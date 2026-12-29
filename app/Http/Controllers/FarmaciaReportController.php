@@ -9,45 +9,77 @@ use Illuminate\Support\Facades\DB;
 
 class FarmaciaReportController extends Controller
 {
+    private function branchId(): int
+    {
+        $branch = Persona::whereKey(Auth::user()?->persona_id)->value('sucursal_id');
+        abort_unless($branch, 403, 'Tu usuario no tiene una sucursal asignada.');
+
+        return (int) $branch;
+    }
+
     public function index(Request $request)
     {
-        $branch = Persona::whereKey(Auth::user()->persona_id)->value('sucursal_id');
-        abort_unless($branch, 403, 'Tu usuario no tiene una sucursal asignada.');
+        $branch = $this->branchId();
         $filter = $request->query('filtro', 'todos');
         abort_unless(in_array($filter, ['todos', 'por-vencer', 'vencidos', 'stock-bajo'], true), 422);
+        $perPage = (int) $request->query('perPage', 10);
+        abort_unless(in_array($perPage, [10, 25, 50, 100], true), 422);
         $hoy = now()->toDateString();
         $limite = now()->addDays(30)->toDateString();
 
         $query = DB::table('lote_producto as lote')
             ->join('producto as producto', 'producto.id', '=', 'lote.producto_id')
+            ->leftJoin('marca as laboratorio', 'laboratorio.id', '=', 'producto.marca_id')
+            ->leftJoin('categoria as categoria', 'categoria.id', '=', 'producto.categoria_id')
             ->leftJoin('rel_productosucursal as rel', function ($join) use ($branch) {
                 $join->on('rel.producto_id', '=', 'lote.producto_id')
                     ->where('rel.sucursal_id', '=', $branch)->whereNull('rel.deleted_at');
             })
+            ->leftJoin('stockproducto as stock', function ($join) use ($branch) {
+                $join->on('stock.producto_id', '=', 'lote.producto_id')
+                    ->where('stock.sucursal_id', '=', $branch)->whereNull('stock.deleted_at');
+            })
             ->leftJoin('unidad as unidad', 'unidad.id', '=', 'lote.unidadbase_id')
+            ->leftJoin('det_movcompra as compra_detalle', function ($join) {
+                $join->on('compra_detalle.id', '=', 'lote.det_movcompra_id')->whereNull('compra_detalle.deleted_at');
+            })
+            ->leftJoin('movcompra as compra', function ($join) {
+                $join->on('compra.id', '=', 'compra_detalle.movcompra_id')->whereNull('compra.deleted_at');
+            })
+            ->leftJoin('movimiento as movimiento_compra', function ($join) {
+                $join->on('movimiento_compra.id', '=', 'compra.movimiento_id')->whereNull('movimiento_compra.deleted_at');
+            })
             ->where('lote.sucursal_id', $branch)->whereNull('lote.deleted_at')->where('lote.situacion', 'A')->whereNull('producto.deleted_at')
             ->select([
-                'lote.id', 'lote.producto_id', 'lote.codigo_lote', 'lote.cantidad_disponible as stockbase',
-                'producto.codigo', 'producto.descripcion', 'unidad.descripcion as unidad',
-                'lote.fecha_vencimiento as fechavencimiento', 'lote.fecha_ingreso', 'rel.stockminimo', 'rel.stockmaximo',
+                'lote.id', 'lote.producto_id', 'lote.codigo_lote', 'lote.cantidad_inicial',
+                'lote.cantidad_disponible as stock_lote', 'stock.stockbase as stock_producto',
+                'producto.codigo', 'producto.descripcion', 'laboratorio.descripcion as laboratorio',
+                'categoria.descripcion as categoria', 'unidad.descripcion as unidad',
+                'lote.fecha_vencimiento as fechavencimiento', 'lote.fecha_ingreso',
+                'rel.stockminimo', 'rel.stockmaximo', 'rel.stockoptimo',
+                'compra.moneda as moneda_compra', 'compra_detalle.monto as importe_compra',
+                'movimiento_compra.numero as compra_numero', 'movimiento_compra.fecha as compra_fecha',
+                'movimiento_compra.persona as proveedor',
             ])->where('lote.cantidad_disponible', '>', 0);
 
-        if ($filter === 'por-vencer') $query->whereNotNull('rel.fechavencimiento')->whereBetween('rel.fechavencimiento', [$hoy, $limite])->where('stock.stockbase', '>', 0);
-        if ($filter === 'vencidos') $query->whereNotNull('rel.fechavencimiento')->where('rel.fechavencimiento', '<', $hoy)->where('stock.stockbase', '>', 0);
-        if ($filter === 'stock-bajo') $query->whereRaw('COALESCE(rel.stockminimo, 0) > 0 AND lote.cantidad_disponible <= rel.stockminimo');
+        if ($filter === 'por-vencer') $query->whereBetween('lote.fecha_vencimiento', [$hoy, $limite]);
+        if ($filter === 'vencidos') $query->where('lote.fecha_vencimiento', '<', $hoy);
+        if ($filter === 'stock-bajo') $query->whereRaw('COALESCE(rel.stockminimo, 0) > 0 AND COALESCE(stock.stockbase, 0) <= rel.stockminimo');
         if ($request->filled('q')) $query->where(function ($q) use ($request) {
             $term = '%'.mb_strtolower(trim($request->query('q'))).'%';
-            $q->whereRaw('LOWER(producto.descripcion) LIKE ?', [$term])->orWhereRaw('LOWER(producto.codigo) LIKE ?', [$term]);
+            $q->whereRaw('LOWER(producto.descripcion) LIKE ?', [$term])
+                ->orWhereRaw('LOWER(producto.codigo) LIKE ?', [$term])
+                ->orWhereRaw('LOWER(COALESCE(lote.codigo_lote, \'\')) LIKE ?', [$term]);
         });
 
-        $rows = $query->orderBy('lote.fecha_vencimiento')->orderBy('producto.descripcion')->paginate(30)->withQueryString();
+        $rows = $query->orderBy('lote.fecha_vencimiento')->orderBy('producto.descripcion')->paginate($perPage)->withQueryString();
         $counts = [
             'vencidos' => DB::table('lote_producto')->where('sucursal_id', $branch)->where('situacion', 'A')->whereNull('deleted_at')->where('cantidad_disponible', '>', 0)->whereDate('fecha_vencimiento', '<', $hoy)->count(),
             'por_vencer' => DB::table('lote_producto')->where('sucursal_id', $branch)->where('situacion', 'A')->whereNull('deleted_at')->where('cantidad_disponible', '>', 0)->whereBetween('fecha_vencimiento', [$hoy, $limite])->count(),
-            'stock_bajo' => DB::table('lote_producto as l')->join('rel_productosucursal as r', function ($join) use ($branch) { $join->on('r.producto_id', '=', 'l.producto_id')->where('r.sucursal_id', '=', $branch)->whereNull('r.deleted_at'); })->where('l.sucursal_id', $branch)->where('l.situacion', 'A')->whereNull('l.deleted_at')->whereRaw('COALESCE(r.stockminimo, 0) > 0 AND l.cantidad_disponible <= r.stockminimo')->count(),
+            'stock_bajo' => DB::table('stockproducto as s')->join('rel_productosucursal as r', function ($join) use ($branch) { $join->on('r.producto_id', '=', 's.producto_id')->where('r.sucursal_id', '=', $branch)->whereNull('r.deleted_at'); })->where('s.sucursal_id', $branch)->whereNull('s.deleted_at')->whereRaw('COALESCE(r.stockminimo, 0) > 0 AND s.stockbase <= r.stockminimo')->distinct('s.producto_id')->count('s.producto_id'),
         ];
 
-        return view('farmacia.reportes', compact('rows', 'counts', 'filter'));
+        return view('farmacia.reportes', compact('rows', 'counts', 'filter', 'perPage'));
     }
 
     public function utilidades(Request $request)
