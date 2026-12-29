@@ -42,7 +42,7 @@
                         <p><b>Documento:</b> {{ $cita->paciente->numero_documento ?: 'No registrado' }}<br>
                             <b>Teléfono:</b> {{ $cita->paciente->telefono ?: 'No registrado' }}<br>
                             <b>Correo:</b> {{ $cita->paciente->email ?: 'No registrado' }}</p>
-                        <a href="{{ route('pacientes-clinicos.historia', $cita->paciente_id) }}" class="btn-flat waves-effect btn-cargar-crud" data-titulo="Historia clínica | {{ $cita->paciente->nombres }} {{ $cita->paciente->apellidos }}"><i class="fa-solid fa-file-medical left"></i>Ver historia clínica</a>
+                        <a href="{{ route('pacientes-clinicos.historia', $cita->paciente_id) }}" class="btn-flat waves-effect btn-cargar-crud" data-titulo="Pacientes | Historia clínica" data-icono="fa-solid fa-file-medical left"><i class="fa-solid fa-file-medical left"></i>Ver historia clínica</a>
                     </div>
                     <div class="col s12 m6">
                         <h6><i class="fa-solid fa-user-doctor"></i> Profesional</h6>

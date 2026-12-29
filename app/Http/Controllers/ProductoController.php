@@ -510,7 +510,9 @@ class ProductoController extends Controller
 
         // Obtener los productos filtrados por categoría, clasificación y sucursal
         $productos = Producto::where('categoria_id', $categoriaId)
-            ->where('clasificacion', $clasificacion) // Filtra por clasificación
+            // Las categorías del formulario envían "Bien", mientras que en
+            // distintas bases la clasificación está guardada como BIEN/bien.
+            ->whereRaw('UPPER(clasificacion) = ?', [mb_strtoupper($clasificacion)])
             ->whereHas('relProductosucursal', function ($query) use ($sucursal) {
                 $query->where('sucursal_id', $sucursal->id); // Filtra por sucursal
             })

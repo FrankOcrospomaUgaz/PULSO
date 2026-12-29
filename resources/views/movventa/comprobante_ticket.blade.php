@@ -8,6 +8,12 @@
 
  
        <link rel="stylesheet" href="{{ public_path('css/pdf.css') }}">
+    @if (!empty($renderFooterInline))
+        <style>
+            @page { margin: 2pt 2pt 8pt 2pt; }
+            body { margin: 0; }
+        </style>
+    @endif
 
 </head>
 
@@ -32,7 +38,7 @@
                             $logoPath = public_path($sucursal->logo ?? '');
 
                             if (!file_exists($logoPath) || empty($sucursal->logo)) {
-                                $logoPath = public_path('img/logo_h.png');
+                                $logoPath = public_path('img/pulso-logo.jpg');
                             }
                         @endphp
 
@@ -339,6 +345,12 @@ $numeroTexto = new NumeroTexto();
             </tr>
         </table>
     </main>
+    @if (!empty($renderFooterInline))
+        <footer style="font-family: Verdana, sans-serif; font-size: 8pt; text-align: center;">
+            Copyright&copy; {{ date('Y') }}. Garzasoft.<br>
+            GRACIAS POR SU PREFERENCIA.
+        </footer>
+    @endif
 </body>
 
 </html>

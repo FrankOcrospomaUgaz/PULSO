@@ -823,6 +823,36 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Inicializar la paginación AJAX al cargar la página
     handlePagination();
+    // Los filtros de lotes reutilizan el cargador dinámico del CRUD para mantener
+    // la navegación AJAX, los filtros activos y la paginación sin recargar la página.
+    $(document).off('submit.farmaciaLotes', '#farmacia-lotes-filter-form');
+    $(document).on('submit.farmaciaLotes', '#farmacia-lotes-filter-form', function (event) {
+        event.preventDefault();
+        const form = this;
+        const url = new URL(form.action, window.location.origin);
+        new FormData(form).forEach((value, key) => {
+            const normalized = typeof value === 'string' ? value.trim() : value;
+            if (normalized !== '') url.searchParams.set(key, normalized);
+            else url.searchParams.delete(key);
+        });
+
+        cargarContenidoDinamicamente(url.toString()).catch(error => {
+            console.error('Error al filtrar los lotes de farmacia:', error);
+            if (typeof mostrarMensajeError === 'function') {
+                mostrarMensajeError('No se pudieron aplicar los filtros de vencimiento.');
+            }
+        });
+    });
+    $(document).off('click.farmaciaLotesCard', '.farmacia-lote-card-link');
+    $(document).on('click.farmaciaLotesCard', '.farmacia-lote-card-link', function (event) {
+        event.preventDefault();
+        cargarContenidoDinamicamente(this.href).catch(error => {
+            console.error('Error al aplicar el filtro de la tarjeta de farmacia:', error);
+            if (typeof mostrarMensajeError === 'function') {
+                mostrarMensajeError('No se pudo aplicar el filtro de vencimiento.');
+            }
+        });
+    });
     // Llama a reinicializarDataTables después de cargar el contenido dinámico o al inicializar la página
     reinicializarDataTables();
     if (esUrlIndiceHabitacion(window.location.pathname)) {
@@ -837,6 +867,25 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Ahora registrar el evento de nuevo
         $(document).on('click', '.pagination a', function (event) {
+            // Los catálogos clínicos reemplazan la vista completa para actualizar
+            // también el contador, los filtros y los enlaces de página vigentes.
+            // Si cae en el manejador genérico de abajo, solo cambia la tabla y
+            // la paginación queda apuntando a la página anterior.
+            if ($(this).closest('.clinica-crud-pagination').length) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                const destino = $(this).attr('href');
+                if (destino) {
+                    cargarContenidoDinamicamente(destino).catch(error => {
+                        console.error('Error al cambiar de página del catálogo clínico:', error);
+                        if (typeof mostrarMensajeError === 'function') {
+                            mostrarMensajeError('No se pudo cargar la página seleccionada.');
+                        }
+                    });
+                }
+                return;
+            }
+
             event.preventDefault();
             let url = $(this).attr('href');
 
@@ -2181,14 +2230,23 @@ function actualizarDetallesMovimientos() {
         const tipo = badgeEl
             ? (badgeEl.getAttribute('data-badge-caption') || badgeEl.textContent.trim() || 'Pagado')
             : 'Pagado';
-        const monto = parseFloat(fila.querySelector('td.monto').textContent.replace(',', ''));
+        // Algunas pantallas guardan el monto dentro de un span y otras filas
+        // (por ejemplo, filas auxiliares de DataTables) no tienen todas las
+        // celdas. Ignorarlas evita romper la edición de un movimiento.
+        const montoElement = fila.querySelector('td.monto') || fila.querySelector('td:nth-child(2)');
+        const medioPagoElement = fila.querySelector('td.medio-pago');
+        if (!montoElement || !medioPagoElement) return;
+
+        const montoTexto = (montoElement.textContent || '').replace(/,/g, '').trim();
+        const monto = parseFloat(montoTexto);
+        if (!Number.isFinite(monto)) return;
         const fechaVencimientoElement = fila.querySelector('td.fecha-vencimiento');
         const fechavencimiento = fechaVencimientoElement ? fechaVencimientoElement.textContent.trim() : null;
-        const medioPago = fila.querySelector('td.medio-pago').textContent.trim();
-        const medioPagoId = fila.querySelector('td.medio-pago').getAttribute('data-mediopago-id');
+        const medioPago = medioPagoElement.textContent.trim();
+        const medioPagoId = medioPagoElement.getAttribute('data-mediopago-id');
 
-        let detallesTexto = fila.querySelector('td.detalles').textContent.trim();
-        let notas = fila.querySelector('td.notas').textContent.trim();
+        let detallesTexto = fila.querySelector('td.detalles')?.textContent?.trim() || '';
+        let notas = fila.querySelector('td.notas')?.textContent?.trim() || '';
 
         // Convertir detallesTexto a array de objetos según el medio de pago
         let detalles = [];
@@ -6902,7 +6960,8 @@ function enviarFormularioAjax(event) {
                     }
                 }
 
-                var openModal = M.Modal.getInstance(document.querySelector('.modal'));
+                const openModalElement = document.querySelector('.modal.open');
+                const openModal = openModalElement ? M.Modal.getInstance(openModalElement) : null;
                 if (openModal) {
                     openModal.close();
                 }
@@ -8165,6 +8224,7 @@ function fetchAutocompleteResults(element, url, query, extraParams, limit) {
             return response.json();
         })
         .then(data => {
+            if (controller.signal.aborted || !element.isConnected || element.value.trim() !== query) return;
             const items = Array.isArray(data) ? data : (data.data || []);
             updateAutocompleteData(element, items);
         })
@@ -8210,6 +8270,7 @@ function setupRemoteAutocomplete($field, config) {
         $field.autocomplete({
             data: {},
             limit: limit,
+            minLength: config?.serverFiltered ? 0 : 1,
             onAutocomplete: function (selectedLabel) {
                 const item = element._autocompleteItems ? element._autocompleteItems[selectedLabel] : null;
                 if (item) {
@@ -8221,18 +8282,51 @@ function setupRemoteAutocomplete($field, config) {
         });
     }
 
+    if (config?.serverFiltered) {
+        // The server can match fields such as description that are not in the
+        // displayed label. Render its results without a second label filter.
+        const instance = M.Autocomplete.getInstance(element);
+        const render = instance._renderDropdown;
+        const highlight = instance._highlight;
+        instance._highlight = function (_value, option) {
+            const query = this.el.value.trim();
+            if (query && option.text().toLocaleLowerCase('es').includes(query.toLocaleLowerCase('es'))) {
+                return highlight.call(this, query, option);
+            }
+        };
+        instance._renderDropdown = function (data) {
+            this.count = 0;
+            return render.call(this, data, '');
+        };
+    }
+
     let debounceTimer;
     $field.off('input.autocompleteRemote').on('input.autocompleteRemote', function () {
         const query = this.value.trim();
         clearTimeout(debounceTimer);
+        if (config?.serverFiltered) {
+            element._autocompleteAbort?.abort();
+            updateAutocompleteData(element, []);
+        }
         debounceTimer = setTimeout(function () {
             if (query.length < minLength) {
+                if (config?.serverFiltered && showAllOnFocus && query === '') {
+                    fetchAutocompleteResults(element, url, query, getParams(), limit);
+                    return;
+                }
                 updateAutocompleteData(element, []);
                 return;
             }
             fetchAutocompleteResults(element, url, query, getParams(), limit);
         }, 200);
     });
+
+    if (config?.serverFiltered) {
+        $field.off('blur.autocompleteRemote').on('blur.autocompleteRemote', function () {
+            clearTimeout(debounceTimer);
+            element._autocompleteAbort?.abort();
+        });
+    }
 
     if (showAllOnFocus) {
         $field.off('focus.autocompleteRemote').on('focus.autocompleteRemote', function () {
@@ -8287,6 +8381,27 @@ function actualizarSeleccionAutocompleteClinico(inputId, item) {
     input.disabled = true;
     hidden.value = item.id;
         if (inputId === 'ticket-paciente-autocomplete') {
+            const historyPanel = document.getElementById('ticket-patient-history');
+            const antecedents = document.getElementById('ticket-patient-antecedents');
+            const allergies = document.getElementById('ticket-patient-allergies');
+            const patientHistory = {
+                'ticket-patient-history-code': item.codigo_historia || 'Se genera al guardar',
+                'ticket-patient-occupation': item.ocupacion || 'No registrada',
+                'ticket-patient-civil-status': item.estado_civil || 'No especificado',
+                'ticket-patient-phone': item.telefono_secundario || 'No registrado',
+                'ticket-patient-responsible': item.familiar_responsable || 'No registrado',
+                'ticket-patient-referral': item.derivado_por || 'No registrado',
+            };
+            Object.entries(patientHistory).forEach(([id, value]) => {
+                const element = document.getElementById(id);
+                if (element) element.textContent = value;
+            });
+            if (historyPanel) historyPanel.hidden = false;
+            if (antecedents) antecedents.textContent = item.antecedentes || 'Sin antecedentes registrados';
+            if (allergies) allergies.textContent = item.alergias || 'Sin alergias registradas';
+            cargarHistoriaClinicaTicket(item.id);
+        }
+        if (inputId === 'ticket-paciente-autocomplete') {
             const personInput = document.getElementById('ticket-persona-autocomplete');
             const personId = document.getElementById('ticket-persona-id');
             if (personInput && personId) {
@@ -8311,6 +8426,27 @@ function actualizarSeleccionAutocompleteClinico(inputId, item) {
 
     M.Autocomplete.getInstance(input)?.close();
     hidden.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+async function cargarHistoriaClinicaTicket(patientId) {
+    const timeline = document.getElementById('ticket-patient-timeline');
+    const selectedPatient = document.getElementById('ticket-paciente-id');
+    if (!timeline || !patientId) return;
+
+    const url = (timeline.dataset.urlTemplate || '').replace('__ID__', encodeURIComponent(patientId));
+    if (!url) return;
+    timeline.innerHTML = '<div class="clinica-history-loading"><span class="preloader-wrapper small active"><span class="spinner-layer spinner-teal-only"><span class="circle-clipper left"><span class="circle"></span></span><span class="gap-patch"><span class="circle"></span></span><span class="circle-clipper right"><span class="circle"></span></span></span></span><span>Cargando historia clínica…</span></div>';
+
+    try {
+        const response = await fetch(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+        if (!response.ok) throw new Error('No se pudo cargar la historia clínica.');
+        const data = await response.json();
+        if (String(selectedPatient?.value || '') !== String(patientId)) return;
+        timeline.innerHTML = data.html || '';
+    } catch (error) {
+        if (String(selectedPatient?.value || '') !== String(patientId)) return;
+        timeline.innerHTML = '<div class="clinica-history-empty is-error"><i class="fa-solid fa-triangle-exclamation"></i><div><strong>No se pudo cargar la historia</strong><span>Vuelve a seleccionar al paciente para intentarlo otra vez.</span></div></div>';
+    }
 }
 
 function inicializarAutocompletesClinicos(contenedor = document) {
@@ -8343,6 +8479,10 @@ function inicializarAutocompletesClinicos(contenedor = document) {
                 input.disabled = false;
                 input.value = '';
                 hidden.value = '';
+                if (input.id === 'ticket-paciente-autocomplete') {
+                    const historyPanel = document.getElementById('ticket-patient-history');
+                    if (historyPanel) historyPanel.hidden = true;
+                }
                 if (input.id === 'profesional_autocomplete') delete hidden.dataset.especialidad;
                 if (addButton) addButton.style.display = 'inline-flex';
                 clearButton.style.display = 'none';
@@ -8529,6 +8669,7 @@ function inicializarFormularioTicketClinico(contenedor = document) {
         minLength: 1,
         limit: 10000,
         showAllOnFocus: true,
+        serverFiltered: true,
         onSelect: item => {
             if (!['SERVICIO', 'PRODUCTO'].includes(item.tipo)) return;
             addRow(item.tipo === 'PRODUCTO' ? { producto_id: item.id } : { servicio_id: item.id }, item);
@@ -8598,10 +8739,11 @@ function renderPagosTicketClinico(form = document.querySelector('#ticket-form'),
     const rows = payments.map((payment, index) => {
         const details = (payment.detalles || []).map(item => Object.values(item).join(' · ')).join(' | ');
         return [
-            '<span class="new badge green white-text" data-badge-caption="Pagado"></span>',
+            `<span class="new badge ${payment.tipo === 'Deuda' ? 'red' : 'green'} white-text" data-badge-caption="${payment.tipo || 'Pagado'}"></span>`,
             `<span class="inpt-cantidad-mc monto">${(Number(payment.monto) || 0).toFixed(2)}</span>`,
             `<span class="medio-pago" data-mediopago-id="${payment.mediopago_id}">${payment.medio_pago || ''}</span>`,
             `<span class="detalles">${details}</span>`,
+            `<span class="fecha-vencimiento">${payment.fecha_vencimiento || '-'}</span>`,
             `<span class="notas">${payment.notas || payment.comentario || ''}</span>`,
             `<button type="button" class="btn-floating red ticket-remove-payment" onclick="eliminarPagoTicketClinico(${index},event)" aria-label="Quitar medio de pago"><i class="material-icons">remove</i></button>`,
         ];
@@ -8617,12 +8759,12 @@ function renderPagosTicketClinico(form = document.querySelector('#ticket-form'),
             if (cells[1]) cells[1].classList.add('monto');
             if (cells[2]) { cells[2].classList.add('medio-pago'); cells[2].setAttribute('data-mediopago-id', payments[rowIndex].mediopago_id); }
             if (cells[3]) cells[3].classList.add('detalles');
-            if (cells[4]) cells[4].classList.add('notas');
+            if (cells[5]) cells[5].classList.add('notas');
         });
     } else {
         tbody.innerHTML = payments.map((payment, index) => {
             const details = (payment.detalles || []).map(item => Object.values(item).join(' · ')).join(' | ');
-            return `<tr onclick="editarPagoTicketClinico(${index},event)"><td><span class="new badge green white-text" data-badge-caption="Pagado"></span></td><td class="monto"><span class="inpt-cantidad-mc">${(Number(payment.monto) || 0).toFixed(2)}</span></td><td class="medio-pago" data-mediopago-id="${payment.mediopago_id}">${payment.medio_pago || ''}</td><td class="detalles">${details}</td><td class="notas">${payment.notas || payment.comentario || ''}</td><td><button type="button" class="btn-floating red ticket-remove-payment" onclick="eliminarPagoTicketClinico(${index},event)" aria-label="Quitar medio de pago"><i class="material-icons">remove</i></button></td></tr>`;
+            return `<tr onclick="editarPagoTicketClinico(${index},event)"><td><span class="new badge ${payment.tipo === 'Deuda' ? 'red' : 'green'} white-text" data-badge-caption="${payment.tipo || 'Pagado'}"></span></td><td class="monto"><span class="inpt-cantidad-mc">${(Number(payment.monto) || 0).toFixed(2)}</span></td><td class="medio-pago" data-mediopago-id="${payment.mediopago_id}">${payment.medio_pago || ''}</td><td class="detalles">${details}</td><td class="fecha-vencimiento">${payment.fecha_vencimiento || '-'}</td><td class="notas">${payment.notas || payment.comentario || ''}</td><td><button type="button" class="btn-floating red ticket-remove-payment" onclick="eliminarPagoTicketClinico(${index},event)" aria-label="Quitar medio de pago"><i class="material-icons">remove</i></button></td></tr>`;
         }).join('');
     }
 }
@@ -8640,30 +8782,125 @@ function eliminarPagoTicketClinico(index, event) {
     renderPagosTicketClinico(form);
 }
 
-async function editarPagoTicketClinico(index, event) {
+function editarPagoTicketClinico(index, event) {
     if (event?.target.closest('button')) return;
     const form = document.querySelector('#ticket-form');
     const field = form?.querySelector('#detalles_movimientos_json');
-    if (!field || !window.Swal) return;
+    const modalElement = document.getElementById('ticket-payment-edit-modal');
+    const amountInput = document.getElementById('ticket-payment-edit-amount');
+    if (!field || !modalElement || !amountInput || !window.M?.Modal) return;
     let payments = [];
     try { payments = JSON.parse(field.value || '[]'); } catch (_) { payments = []; }
     const payment = payments[index];
     if (!payment) return;
-    const result = await Swal.fire({
-        title: 'Editar monto del pago',
-        input: 'number',
-        inputValue: Number(payment.monto || 0).toFixed(2),
-        inputAttributes: { min: '0.01', step: '0.01', 'aria-label': 'Monto del pago' },
-        showCancelButton: true,
-        confirmButtonText: 'Guardar',
-        cancelButtonText: 'Cancelar',
-        confirmButtonColor: '#203f8f',
-        inputValidator: value => Number(value) > 0 ? undefined : 'Ingresa un monto mayor que cero.',
+    modalElement.dataset.paymentIndex = String(index);
+    const details = (payment.detalles || []).reduce((all, item) => Object.assign(all, item || {}), {});
+    amountInput.value = Number(payment.monto || 0).toFixed(2);
+    document.getElementById('ticket-payment-edit-type').value = payment.tipo || 'Pagado';
+    document.getElementById('ticket-payment-edit-method').value = payment.mediopago_id || '';
+    document.getElementById('ticket-payment-edit-notes').value = payment.notas || payment.comentario || '';
+    document.getElementById('ticket-payment-edit-number').value = payment.numero || '';
+    document.getElementById('ticket-payment-edit-due').value = payment.fecha_vencimiento && payment.fecha_vencimiento !== '-' ? payment.fecha_vencimiento.slice(0, 10) : '';
+    const selectByLabel = (id, value) => {
+        const select = document.getElementById(id);
+        if (!select || !value) return;
+        const option = Array.from(select.options).find(item => item.text.trim() === String(value).trim());
+        if (option) select.value = option.value;
+    };
+    selectByLabel('ticket-payment-edit-pos', details.pos);
+    selectByLabel('ticket-payment-edit-card', details.tarjeta);
+    selectByLabel('ticket-payment-edit-bank', details.banco);
+    selectByLabel('ticket-payment-edit-wallet', details.billetera);
+    mostrarSelectsTicketPago(document.getElementById('ticket-payment-edit-method'));
+    actualizarVencimientoPagoTicket();
+    const modal = M.Modal.getInstance(modalElement) || M.Modal.init(modalElement, { dismissible: true });
+    modalElement.querySelectorAll('select').forEach(select => {
+        const instance = M.FormSelect.getInstance(select);
+        if (instance) instance.destroy();
+        M.FormSelect.init(select);
     });
-    if (!result.isConfirmed) return;
-    payment.monto = Number(result.value).toFixed(2);
+    M.updateTextFields();
+    modal.open();
+}
+
+function actualizarVencimientoPagoTicket() {
+    const isDebt = document.getElementById('ticket-payment-edit-type')?.value === 'Deuda';
+    const container = document.getElementById('ticket-payment-edit-due-wrap');
+    const input = document.getElementById('ticket-payment-edit-due');
+    if (container) container.style.display = isDebt ? '' : 'none';
+    if (input) input.required = isDebt;
+}
+
+function mostrarSelectsTicketPago(select) {
+    const description = select?.selectedOptions?.[0]?.dataset.descripcion || '';
+    const isDebt = document.getElementById('ticket-payment-edit-type')?.value === 'Deuda';
+    const setVisible = (id, visible) => {
+        const element = document.getElementById(id);
+        if (element) element.style.display = visible ? '' : 'none';
+    };
+    const isCard = description === 'Tarjeta';
+    const isBank = description === 'Transferencia' || description === 'Depósito';
+    const isWallet = description.toLocaleLowerCase('es').includes('billetera');
+    setVisible('ticket-payment-edit-method-wrap', !isDebt);
+    setVisible('ticket-payment-edit-pos-wrap', !isDebt && isCard);
+    setVisible('ticket-payment-edit-card-wrap', !isDebt && isCard);
+    setVisible('ticket-payment-edit-bank-wrap', !isDebt && isBank);
+    setVisible('ticket-payment-edit-wallet-wrap', !isDebt && isWallet);
+    setVisible('ticket-payment-edit-number-wrap', !isDebt && (isBank || isWallet));
+}
+
+function cambiarTipoPagoTicket() {
+    mostrarSelectsTicketPago(document.getElementById('ticket-payment-edit-method'));
+    actualizarVencimientoPagoTicket();
+}
+
+function guardarPagoTicketClinico() {
+    const form = document.querySelector('#ticket-form');
+    const field = form?.querySelector('#detalles_movimientos_json');
+    const modalElement = document.getElementById('ticket-payment-edit-modal');
+    const amountInput = document.getElementById('ticket-payment-edit-amount');
+    const index = Number(modalElement?.dataset.paymentIndex);
+    const amount = Number(amountInput?.value);
+    const type = document.getElementById('ticket-payment-edit-type')?.value || 'Pagado';
+    const dueDate = document.getElementById('ticket-payment-edit-due')?.value || '';
+    if (type === 'Deuda' && !dueDate) {
+        document.getElementById('ticket-payment-edit-due')?.classList.add('invalid');
+        return;
+    }
+    if (!field || !modalElement || !Number.isInteger(index) || amount <= 0) {
+        if (amountInput) amountInput.classList.add('invalid');
+        return;
+    }
+    let payments = [];
+    try { payments = JSON.parse(field.value || '[]'); } catch (_) { payments = []; }
+    if (!payments[index]) return;
+    amountInput.classList.remove('invalid');
+    document.getElementById('ticket-payment-edit-due')?.classList.remove('invalid');
+    const method = document.getElementById('ticket-payment-edit-method');
+    const details = [];
+    const addDetail = (wrapId, selectId, key) => {
+        if (document.getElementById(wrapId)?.style.display === 'none') return;
+        const select = document.getElementById(selectId);
+        if (select?.selectedOptions?.[0]) details.push({ [key]: select.selectedOptions[0].text.trim() });
+    };
+    addDetail('ticket-payment-edit-pos-wrap', 'ticket-payment-edit-pos', 'pos');
+    addDetail('ticket-payment-edit-card-wrap', 'ticket-payment-edit-card', 'tarjeta');
+    addDetail('ticket-payment-edit-bank-wrap', 'ticket-payment-edit-bank', 'banco');
+    addDetail('ticket-payment-edit-wallet-wrap', 'ticket-payment-edit-wallet', 'billetera');
+    payments[index] = {
+        ...payments[index],
+        tipo: type,
+        monto: amount.toFixed(2),
+        mediopago_id: Number(method?.value) || null,
+        medio_pago: method?.selectedOptions?.[0]?.text.trim() || '',
+        detalles: details,
+        numero: document.getElementById('ticket-payment-edit-number')?.value.trim() || '',
+        notas: document.getElementById('ticket-payment-edit-notes')?.value.trim() || '',
+        fecha_vencimiento: type === 'Deuda' ? dueDate : null,
+    };
     field.value = JSON.stringify(payments);
     renderPagosTicketClinico(form);
+    M.Modal.getInstance(modalElement)?.close();
 }
 
 function inicializarFormularioCitaClinica(contenedor = document) {
@@ -9595,6 +9832,10 @@ function initializeAutocomplete() {
 
         setupRemoteAutocomplete(productoAutocompleteField, {
             url: productoAutocompleteField.data('autocomplete-url'),
+            // El servidor busca por código y descripción; el filtro local de
+            // Materialize solo revisa la etiqueta y ocultaba coincidencias
+            // cuando se escribía una palabra del medio de la descripción.
+            serverFiltered: true,
             getParams: function () {
                 return getAutocompleteParams(productoAutocompleteField);
             },
@@ -10754,9 +10995,18 @@ function eliminarMedioPago(boton) {
 
 
 function cargarProductosPorCategoria(categoriaId, clasificacion) {
+    const container = document.querySelector('.row.products-container');
+    if (!container) return;
 
-    fetch(`/productos/filtrar/${categoriaId}/${clasificacion}`)
-        .then(response => response.json())
+    container.innerHTML = '<div class="col s12 center grey-text">Cargando productos...</div>';
+
+    fetch(`/productos/filtrar/${encodeURIComponent(categoriaId)}/${encodeURIComponent(clasificacion)}`, {
+        headers: { 'Accept': 'application/json' }
+    })
+        .then(response => {
+            if (!response.ok) throw new Error(`Error HTTP ${response.status}`);
+            return response.json();
+        })
         .then(data => {
             renderizarProductos(data);
             reinicializarDataTables();
@@ -10764,12 +11014,19 @@ function cargarProductosPorCategoria(categoriaId, clasificacion) {
         })
         .catch(error => {
             console.error('Error al cargar productos:', error);
+            container.innerHTML = '<div class="col s12 center red-text">No se pudieron cargar los productos.</div>';
         });
 }
 
 function renderizarProductos(productos) {
     const container = document.querySelector('.row.products-container');
+    if (!container) return;
     container.innerHTML = ''; // Limpiar productos previos
+
+    if (!Array.isArray(productos) || productos.length === 0) {
+        container.innerHTML = '<div class="col s12 center grey-text">No hay productos en esta categoría.</div>';
+        return;
+    }
 
     productos.forEach(producto => {
         let productCard;
@@ -13466,7 +13723,47 @@ function mostrarMensajeInterrogante(mensaje) {
     });
 }
 
-function mostrarMensajeError(mensaje = 'Ha ocurrido un error inesperado. Por favor, inténtelo nuevamente.') {
+async function textoDeError(mensaje) {
+    if (typeof Response !== 'undefined' && mensaje instanceof Response) {
+        let respuesta = null;
+        try {
+            respuesta = await mensaje.clone().json();
+        } catch (_) {
+            try { respuesta = await mensaje.clone().text(); } catch (_) { respuesta = null; }
+        }
+
+        if (typeof respuesta === 'string' && respuesta.trim()) return respuesta.trim();
+        if (respuesta && typeof respuesta === 'object') {
+            const errores = respuesta.errors;
+            if (errores && typeof errores === 'object') {
+                const primerError = Object.values(errores).flat().find(valor => typeof valor === 'string' && valor.trim());
+                if (primerError) return primerError;
+            }
+            if (typeof respuesta.message === 'string' && respuesta.message.trim()) return respuesta.message.trim();
+            if (typeof respuesta.error === 'string' && respuesta.error.trim()) return respuesta.error.trim();
+        }
+
+        return `La solicitud falló (${mensaje.status}${mensaje.statusText ? `: ${mensaje.statusText}` : ''}).`;
+    }
+
+    if (mensaje instanceof Error && mensaje.message) return mensaje.message;
+    if (typeof mensaje === 'string' && mensaje.trim()) return mensaje.trim();
+    if (mensaje && typeof mensaje === 'object') {
+        if (typeof mensaje.message === 'string' && mensaje.message.trim()) return mensaje.message.trim();
+        if (typeof mensaje.error === 'string' && mensaje.error.trim()) return mensaje.error.trim();
+        const errores = mensaje.errors;
+        if (errores && typeof errores === 'object') {
+            const primerError = Object.values(errores).flat().find(valor => typeof valor === 'string' && valor.trim());
+            if (primerError) return primerError;
+        }
+        try { return JSON.stringify(mensaje); } catch (_) { /* usa el mensaje genérico */ }
+    }
+
+    return 'Ha ocurrido un error inesperado. Por favor, inténtelo nuevamente.';
+}
+
+async function mostrarMensajeError(mensaje = 'Ha ocurrido un error inesperado. Por favor, inténtelo nuevamente.') {
+    mensaje = await textoDeError(mensaje);
     Swal.fire({
         icon: 'error',
         title: 'Error',
@@ -16854,8 +17151,9 @@ function sincronizarDetallesCompraDesdeTabla() {
             precio_unitario: precioUnitario,
             precio_compra: precioUnitario,
             total: cantidad * precioUnitario,
+            lote: fila.querySelector('.codigo-lote')?.value?.trim() || '',
             fecha_vencimiento: fila.querySelector('.fecha-vencimiento')?.value || '',
-            notas: celdas[8]?.textContent?.trim() || '',
+            notas: celdas[9]?.textContent?.trim() || '',
         });
     });
 
@@ -16868,7 +17166,7 @@ function actualizarRapidoDetCompra(productId, cantidad) {
 
     let filaExistente = null;
     tbody.querySelectorAll('tr').forEach((fila) => {
-        if (String(fila.getAttribute('data-producto-id')) === String(productId)) {
+        if (String(fila.getAttribute('data-producto-id')) === String(productId) && !fila.querySelector('.codigo-lote')?.value?.trim()) {
             filaExistente = fila;
         }
     });
@@ -16915,7 +17213,7 @@ function agregarProductoATablaCompra(producto) {
 
     let filaExistente = null;
     tbody.querySelectorAll('tr').forEach((fila) => {
-        if (String(fila.getAttribute('data-producto-id')) === String(producto.id)) {
+        if (String(fila.getAttribute('data-producto-id')) === String(producto.id) && !fila.querySelector('.codigo-lote')?.value?.trim()) {
             filaExistente = fila;
         }
     });
@@ -16945,6 +17243,7 @@ function agregarProductoATablaCompra(producto) {
             <td><span class="inpt-cantidad-mc igv">${igvLinea.toFixed(2)}</span></td>
             <td><span class="inpt-cantidad-mc precio-unitario">${precioUnitario.toFixed(2)}</span></td>
             <td><span class="inpt-cantidad-mc precio-total">${importe.toFixed(2)}</span></td>
+            <td><input type="text" class="codigo-lote" maxlength="100" value="${producto.lote || ''}" placeholder="Lote" style="width:120px" onclick="event.stopPropagation();" onchange="sincronizarDetallesCompraDesdeTabla();"></td>
             <td><input type="date" class="fecha-vencimiento" value="${producto.fecha_vencimiento || ''}" onclick="event.stopPropagation();" onchange="sincronizarDetallesCompraDesdeTabla();"></td>
             <td></td>
             <td>

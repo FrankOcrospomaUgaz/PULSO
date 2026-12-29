@@ -85,6 +85,15 @@
                                         <button type="button" class="btn-floating red clinica-autocomplete-clear" data-target-input="ticket-paciente-autocomplete" style="display:{{ $pacienteSeleccionado ? 'inline-flex' : 'none' }}" aria-label="Quitar paciente" title="Quitar paciente"><i class="fa-solid fa-xmark"></i></button>
                                         <label for="ticket-paciente-autocomplete" class="active">Paciente</label>
                                     </div>
+                                    <div class="col s12" id="ticket-patient-history" @if(!$pacienteSeleccionado) hidden @endif>
+                                        @include('clinica.partials.datos-medicos-generales', ['patient' => $pacienteSeleccionado ?? new \App\Models\PacienteClinico(), 'ticketMode' => true])
+                                        <section class="clinica-ticket-history-section" aria-label="Historia clínica completa">
+                                            <div class="clinica-ticket-history-heading"><i class="fa-solid fa-clock-rotate-left"></i><h6>Historia clínica completa</h6></div>
+                                            <div id="ticket-patient-timeline" data-url-template="{{ route('tickets.patient-history', ['paciente' => '__ID__']) }}" aria-live="polite">
+                                                @include('clinica.partials.historia-timeline', ['timeline' => $patientHistoryTimeline ?? collect(), 'showActions' => false])
+                                            </div>
+                                        </section>
+                                    </div>
                                     <div class="col s12 m6 l4 input-field">
                                         <select id="ticket-tipo" name="tipo_paciente" required>
                                             <option value="Particular" @selected(old('tipo_paciente', $ticket?->tipo_paciente ?? 'Particular') === 'Particular')>Particular</option>
@@ -131,55 +140,6 @@
                                         <p>Total del ticket <strong id="ticket-total">S/ 0.00</strong></p>
                                     </div>
                                 </div>
-
-                                <section class="card-panel blue-grey lighten-5 clinica-atencion-form" aria-labelledby="clinica-atencion-title">
-                                    <h5 id="clinica-atencion-title"><i class="fa-solid fa-notes-medical left"></i>Registro clínico de la atención</h5>
-                                    <p class="grey-text text-darken-1">Estos datos forman parte de la historia clínica del paciente y se guardan vinculados a esta atención.</p>
-                                    <div class="row">
-                                        <div class="input-field col s12">
-                                            <textarea id="atencion-motivo" name="atencion[motivo_consulta]" maxlength="2000" class="materialize-textarea">{{ old('atencion.motivo_consulta', $atencionClinica?->motivo_consulta ?? $cita?->motivo) }}</textarea>
-                                            <label for="atencion-motivo" class="active">Motivo de consulta</label>
-                                        </div>
-                                        <div class="input-field col s12 m6">
-                                            <textarea id="atencion-antecedentes" name="atencion[antecedentes]" maxlength="10000" class="materialize-textarea">{{ old('atencion.antecedentes', $atencionClinica?->antecedentes) }}</textarea>
-                                            <label for="atencion-antecedentes" class="active">Antecedentes relevantes</label>
-                                        </div>
-                                        <div class="input-field col s12 m6">
-                                            <textarea id="atencion-alergias" name="atencion[alergias]" maxlength="5000" class="materialize-textarea">{{ old('atencion.alergias', $atencionClinica?->alergias) }}</textarea>
-                                            <label for="atencion-alergias" class="active">Alergias conocidas</label>
-                                        </div>
-                                        <div class="input-field col s12 m6">
-                                            <textarea id="atencion-evaluacion" name="atencion[evaluacion]" maxlength="10000" class="materialize-textarea">{{ old('atencion.evaluacion', $atencionClinica?->evaluacion) }}</textarea>
-                                            <label for="atencion-evaluacion" class="active">Evaluación / examen clínico</label>
-                                        </div>
-                                        <div class="input-field col s12 m6">
-                                            <textarea id="atencion-diagnostico" name="atencion[diagnostico]" maxlength="10000" class="materialize-textarea">{{ old('atencion.diagnostico', $atencionClinica?->diagnostico) }}</textarea>
-                                            <label for="atencion-diagnostico" class="active">Diagnóstico</label>
-                                        </div>
-                                        <div class="input-field col s12 m6">
-                                            <textarea id="atencion-tratamiento" name="atencion[tratamiento]" maxlength="10000" class="materialize-textarea">{{ old('atencion.tratamiento', $atencionClinica?->tratamiento) }}</textarea>
-                                            <label for="atencion-tratamiento" class="active">Tratamiento / procedimiento</label>
-                                        </div>
-                                        <div class="input-field col s12 m6">
-                                            <textarea id="atencion-indicaciones" name="atencion[indicaciones]" maxlength="10000" class="materialize-textarea">{{ old('atencion.indicaciones', $atencionClinica?->indicaciones) }}</textarea>
-                                            <label for="atencion-indicaciones" class="active">Indicaciones al paciente</label>
-                                        </div>
-                                        <div class="input-field col s12 m6">
-                                            <textarea id="atencion-evolucion" name="atencion[evolucion]" maxlength="10000" class="materialize-textarea">{{ old('atencion.evolucion', $atencionClinica?->evolucion) }}</textarea>
-                                            <label for="atencion-evolucion" class="active">Evolución / observaciones</label>
-                                        </div>
-                                    </div>
-                                    <h6>Signos vitales <small class="grey-text">(opcionales)</small></h6>
-                                    <div class="row">
-                                        <div class="input-field col s6 m2"><input id="atencion-pa" name="atencion[presion_arterial]" maxlength="20" value="{{ old('atencion.presion_arterial', $atencionClinica?->presion_arterial) }}"><label for="atencion-pa" class="active">Presión arterial</label></div>
-                                        <div class="input-field col s6 m2"><input id="atencion-temp" type="number" step="0.01" min="25" max="45" name="atencion[temperatura]" value="{{ old('atencion.temperatura', $atencionClinica?->temperatura) }}"><label for="atencion-temp" class="active">Temperatura °C</label></div>
-                                        <div class="input-field col s6 m2"><input id="atencion-peso" type="number" step="0.01" min="0" max="500" name="atencion[peso]" value="{{ old('atencion.peso', $atencionClinica?->peso) }}"><label for="atencion-peso" class="active">Peso kg</label></div>
-                                        <div class="input-field col s6 m2"><input id="atencion-talla" type="number" step="0.01" min="0" max="300" name="atencion[talla]" value="{{ old('atencion.talla', $atencionClinica?->talla) }}"><label for="atencion-talla" class="active">Talla cm</label></div>
-                                        <div class="input-field col s6 m2"><input id="atencion-fc" type="number" min="0" max="300" name="atencion[frecuencia_cardiaca]" value="{{ old('atencion.frecuencia_cardiaca', $atencionClinica?->frecuencia_cardiaca) }}"><label for="atencion-fc" class="active">Pulso por min.</label></div>
-                                        <div class="input-field col s6 m2"><input id="atencion-saturacion" type="number" min="0" max="100" name="atencion[saturacion_oxigeno]" value="{{ old('atencion.saturacion_oxigeno', $atencionClinica?->saturacion_oxigeno) }}"><label for="atencion-saturacion" class="active">Saturación O₂ %</label></div>
-                                        <div class="input-field col s12 m4"><input id="atencion-proxima" type="datetime-local" name="atencion[proxima_atencion_at]" value="{{ old('atencion.proxima_atencion_at', $atencionClinica?->proxima_atencion_at?->format('Y-m-d\\TH:i')) }}"><label for="atencion-proxima" class="active">Próxima atención recomendada</label></div>
-                                    </div>
-                                </section>
 
                                 @if(!$editing)
                                 <div class="row ticket-billing-section">
@@ -234,7 +194,7 @@
                                     <div class="col s12 l8 ticket-payment-table-column">
                                         <div class="table-wrapper"><div class="table-scroll">
                                         <table class="highlight striped centered data-table-2 ticket-payment-table" id="tabla-medios-pago" style="width:100%">
-                                            <thead class="thead-custom"><tr style="color:white"><th>Tipo</th><th>Monto</th><th>Medio</th><th>Detalles</th><th>Notas</th><th><button type="button" class="btn btn-small green white ticket-add-payment" style="border-radius:50%;color:black;position:relative" onclick="cambiaragregar()" aria-label="Agregar medio de pago"><i class="material-icons" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)">add</i></button></th></tr></thead>
+                                            <thead class="thead-custom"><tr style="color:white"><th>Tipo</th><th>Monto</th><th>Medio</th><th>Detalles</th><th>F. venc.</th><th>Notas</th><th><button type="button" class="btn btn-small green white ticket-add-payment" style="border-radius:50%;color:black;position:relative" onclick="cambiaragregar()" aria-label="Agregar medio de pago"><i class="material-icons" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)">add</i></button></th></tr></thead>
                                             <tbody id="detalle-movcaja"></tbody>
                                         </table>
                                         </div></div>
@@ -261,4 +221,57 @@
         </div>
     </div>
 </div></div></div></div>
+<div id="ticket-payment-edit-modal" class="modal bottom-sheet ticket-payment-edit-sheet">
+    <div class="modal-content">
+        <h4 class="center">Detalle de caja</h4>
+        <div class="row">
+            <div class="input-field col s12 m2">
+                <select id="ticket-payment-edit-type" onchange="cambiarTipoPagoTicket()"><option value="Pagado">Pagado</option><option value="Deuda">Deuda</option></select>
+                <label for="ticket-payment-edit-type">Tipo</label>
+            </div>
+            <div class="input-field col s12 m2">
+                <input id="ticket-payment-edit-amount" type="number" min="0.01" step="0.01" inputmode="decimal">
+                <label for="ticket-payment-edit-amount" class="active">Monto</label>
+            </div>
+            <div class="input-field col s12 m2 custom-dropdown" id="ticket-payment-edit-method-wrap">
+                <select id="ticket-payment-edit-method" onchange="mostrarSelectsTicketPago(this)">
+                    @foreach ($medio_pagos as $medio_pago)<option value="{{ $medio_pago->id }}" data-descripcion="{{ $medio_pago->descripcion }}">{{ $medio_pago->descripcion }}</option>@endforeach
+                </select>
+                <label for="ticket-payment-edit-method">Medio de pago</label>
+            </div>
+            <div class="input-field col s12 m2 custom-dropdown" id="ticket-payment-edit-pos-wrap" style="display:none">
+                <select id="ticket-payment-edit-pos">@foreach ($pos as $item)<option value="{{ $item->id }}">{{ $item->descripcion }}</option>@endforeach</select>
+                <label for="ticket-payment-edit-pos">P.O.S.</label>
+            </div>
+            <div class="input-field col s12 m2 custom-dropdown" id="ticket-payment-edit-card-wrap" style="display:none">
+                <select id="ticket-payment-edit-card">@foreach ($tarjetas as $item)<option value="{{ $item->id }}">{{ $item->descripcion }} - {{ $item->tipo === 'C' ? 'Crédito' : 'Débito' }}</option>@endforeach</select>
+                <label for="ticket-payment-edit-card">Tarjeta</label>
+            </div>
+            <div class="input-field col s12 m2 custom-dropdown" id="ticket-payment-edit-bank-wrap" style="display:none">
+                <select id="ticket-payment-edit-bank">@foreach ($bancos as $item)<option value="{{ $item->id }}">{{ $item->descripcion }}</option>@endforeach</select>
+                <label for="ticket-payment-edit-bank">Banco</label>
+            </div>
+            <div class="input-field col s12 m2 custom-dropdown" id="ticket-payment-edit-wallet-wrap" style="display:none">
+                <select id="ticket-payment-edit-wallet">@foreach ($billeteras as $item)<option value="{{ $item->id }}">{{ $item->descripcion }}</option>@endforeach</select>
+                <label for="ticket-payment-edit-wallet">Billetera</label>
+            </div>
+            <div class="input-field col s12 m2" id="ticket-payment-edit-number-wrap" style="display:none">
+                <input id="ticket-payment-edit-number" type="text">
+                <label for="ticket-payment-edit-number">Nro. operación</label>
+            </div>
+            <div class="input-field col s12 m2" id="ticket-payment-edit-due-wrap" style="display:none">
+                <input id="ticket-payment-edit-due" type="date">
+                <label for="ticket-payment-edit-due" class="active">Fecha de vencimiento</label>
+            </div>
+            <div class="input-field col s12 m4">
+                <textarea id="ticket-payment-edit-notes" class="materialize-textarea"></textarea>
+                <label for="ticket-payment-edit-notes">Notas</label>
+            </div>
+        </div>
+    </div>
+    <div class="modal-footer right-align">
+        <button type="button" class="btn" onclick="guardarPagoTicketClinico()"><i class="material-icons left">save</i>Guardar</button>
+        <button type="button" class="modal-close btn-flat">Cancelar</button>
+    </div>
+</div>
 @endsection

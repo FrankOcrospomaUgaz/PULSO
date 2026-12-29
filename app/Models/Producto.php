@@ -128,6 +128,11 @@ public function stockproductos()
     return $this->hasMany(\App\Models\Stockproducto::class, 'producto_id', 'id');
 }
 
+    public function lotes()
+    {
+        return $this->hasMany(\App\Models\LoteProducto::class, 'producto_id', 'id');
+    }
+
 
 
     // En Producto.php

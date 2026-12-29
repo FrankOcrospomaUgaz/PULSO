@@ -85,7 +85,7 @@
                                                 @endif
                                                 <td style="white-space:nowrap">
                                                     @if($type==='pacientes')
-                                                        <a href="{{ route('pacientes-clinicos.historia', $row->id) }}" class="btn-floating indigo darken-1 waves-effect waves-light btn-cargar-crud tooltipped" data-tooltip="Historia clínica" data-titulo="Historia clínica | {{ $row->nombres }} {{ $row->apellidos }}" aria-label="Historia clínica de {{ $row->nombres }}"><i class="fa-solid fa-file-medical"></i></a>
+                                                        <a href="{{ route('pacientes-clinicos.historia', $row->id) }}" class="btn-floating indigo darken-1 waves-effect waves-light btn-cargar-crud tooltipped" data-tooltip="Historia clínica" data-titulo="Pacientes | Historia clínica" data-icono="fa-solid fa-file-medical left" aria-label="Historia clínica de {{ $row->nombres }}"><i class="fa-solid fa-file-medical"></i></a>
                                                     @endif
                                                     <a href="{{ route($type.'.edit',$row->id) }}" class="btn-floating yellow darken-2 waves-effect waves-light btn-crear tooltipped" data-tooltip="Editar" aria-label="Editar">
                                                         <i class="fa-solid fa-pen-to-square"></i>

@@ -31,6 +31,7 @@ use App\Models\Unidad;
 use App\Models\Producto;
 use App\Models\Facturador;
 use App\Services\CorrelativoService;
+use App\Services\CuentaCobrarpagarService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -53,7 +54,7 @@ class TicketClinicoController extends Controller
         $term = trim((string) $request->query('q', ''));
 
         $services = ServicioClinico::where('sucursal_id', $branch)->where('activo', true)
-            ->when($term !== '', fn ($query) => $query->where(function ($query) use ($term) {
+            ->when($term !== '' && stripos('SERVICIO', $term) === false, fn ($query) => $query->where(function ($query) use ($term) {
                 $query->where('nombre', 'ilike', "%{$term}%")
                     ->orWhere('descripcion', 'ilike', "%{$term}%")
                     ->orWhere('especialidad', 'ilike', "%{$term}%");
@@ -77,7 +78,7 @@ class TicketClinicoController extends Controller
             })
             ->whereNull('p.deleted_at')->whereNull('r.deleted_at')
             ->where('r.situacion', 'A')->whereRaw('UPPER(p.clasificacion) = ?', ['BIEN'])
-            ->when($term !== '', fn ($query) => $query->where(function ($query) use ($term) {
+            ->when($term !== '' && stripos('PRODUCTO', $term) === false, fn ($query) => $query->where(function ($query) use ($term) {
                 $query->where('p.codigo', 'ilike', "%{$term}%")
                     ->orWhere('p.descripcion', 'ilike', "%{$term}%");
             }))
@@ -170,13 +171,20 @@ class TicketClinicoController extends Controller
     {
         $branch = $this->sucursal($request);
         $patient = PacienteClinico::where('sucursal_id', $branch)->with('persona.personamaestro')->findOrFail($paciente);
+        $timeline = $this->historiaClinicaTimeline($patient, $branch);
+
+        return view('clinica.historia', compact('patient', 'timeline'));
+    }
+
+    private function historiaClinicaTimeline(PacienteClinico $patient, int $branch)
+    {
         $appointments = CitaClinica::with(['profesional', 'servicio', 'ticket.atencionClinica', 'ticket.venta'])
             ->where('sucursal_id', $branch)->where('paciente_id', $patient->id)->get();
         $appointmentsWithoutEncounter = $appointments->reject(fn ($appointment) => $appointment->ticket?->atencionClinica);
         $encounters = AtencionClinica::with(['profesional', 'servicio', 'cita', 'ticket.detalles', 'ticket.venta'])
             ->where('sucursal_id', $branch)->where('paciente_id', $patient->id)->get();
 
-        $timeline = $appointmentsWithoutEncounter->map(fn ($appointment) => [
+        return $appointmentsWithoutEncounter->map(fn ($appointment) => [
             'tipo' => 'Cita', 'fecha' => $appointment->inicio,
             'estado' => str_replace('_', ' ', $appointment->estado),
             'profesional' => trim(($appointment->profesional?->nombres ?? '').' '.($appointment->profesional?->apellidos ?? '')) ?: 'No asignado',
@@ -191,8 +199,17 @@ class TicketClinicoController extends Controller
                 'motivo' => $encounter->motivo_consulta, 'atencion' => $encounter, 'ticket' => $encounter->ticket,
             ];
         }))->sortByDesc('fecha')->values();
+    }
 
-        return view('clinica.historia', compact('patient', 'timeline'));
+    public function historiaParaTicket(Request $request, int $paciente)
+    {
+        $branch = $this->sucursal($request);
+        $patient = PacienteClinico::where('sucursal_id', $branch)->findOrFail($paciente);
+        $timeline = $this->historiaClinicaTimeline($patient, $branch);
+
+        return response()->json([
+            'html' => view('clinica.partials.historia-timeline', ['timeline' => $timeline, 'showActions' => false])->render(),
+        ]);
     }
 
     public function index(Request $request)
@@ -200,12 +217,17 @@ class TicketClinicoController extends Controller
         $branch = $this->sucursal($request);
         $filters = $request->validate([
             'fecha' => 'nullable|date',
+            'fecha_atencion' => 'nullable|date',
             'q' => 'nullable|string|max:150',
             'condicion' => 'nullable|in:Consulta externa,Urgencia,Atencion Covid,Salud Ocupacional',
             'perPage' => 'nullable|integer|in:10,25,50,100',
         ]);
         $date = $filters['fecha'] ?? now()->toDateString();
-        $query = TicketClinico::with(['paciente', 'usuario', 'venta'])->where('sucursal_id', $branch)->whereDate('fecha', $date);
+        $attentionDate = $filters['fecha_atencion'] ?? now()->toDateString();
+        $query = TicketClinico::with(['paciente', 'usuario', 'venta'])
+            ->where('sucursal_id', $branch)
+            ->whereDate('fecha', $date)
+            ->whereDate('fecha_atencion', $attentionDate);
         if (!empty($filters['condicion'])) $query->where('condicion', $filters['condicion']);
         $search = trim((string) ($filters['q'] ?? ''));
         if ($search !== '') {
@@ -223,7 +245,7 @@ class TicketClinicoController extends Controller
         $perPage = (int) ($filters['perPage'] ?? 10);
         $rows = $query->latest('numero')->paginate($perPage)->withQueryString();
         $condition = $filters['condicion'] ?? '';
-        return view('clinica.tickets.index', compact('rows', 'date', 'search', 'perPage', 'condition'));
+        return view('clinica.tickets.index', compact('rows', 'date', 'attentionDate', 'search', 'perPage', 'condition'));
     }
 
     public function create(Request $request)
@@ -272,7 +294,9 @@ class TicketClinicoController extends Controller
         $billeteras = Billeteradigital::where('situacion', true)->orderBy('orden')->get();
         $editing = false;
         $ticket = null;
-        return view('clinica.tickets.create', compact('pacientes', 'servicios', 'profesionales', 'serviceOptions', 'professionalOptions', 'editing', 'ticket', 'cita', 'cajas', 'cajaSeleccionada', 'tiposDocumento', 'tipoDocumentoPredeterminado', 'medio_pagos', 'pos', 'tarjetas', 'bancos', 'billeteras', 'branch'));
+        $pacienteSeleccionado = $pacientes->firstWhere('id', old('paciente_id', $cita?->paciente_id));
+        $patientHistoryTimeline = $pacienteSeleccionado ? $this->historiaClinicaTimeline($pacienteSeleccionado, $branch) : collect();
+        return view('clinica.tickets.create', compact('pacientes', 'servicios', 'profesionales', 'serviceOptions', 'professionalOptions', 'editing', 'ticket', 'cita', 'cajas', 'cajaSeleccionada', 'tiposDocumento', 'tipoDocumentoPredeterminado', 'medio_pagos', 'pos', 'tarjetas', 'bancos', 'billeteras', 'branch', 'pacienteSeleccionado', 'patientHistoryTimeline'));
     }
 
     public function edit(Request $request, int $id)
@@ -305,7 +329,9 @@ class TicketClinicoController extends Controller
         $bancos = Banco::where('situacion', true)->orderBy('descripcion')->get();
         $billeteras = Billeteradigital::where('situacion', true)->orderBy('orden')->get();
         $editing = true;
-        return view('clinica.tickets.create', compact('pacientes', 'servicios', 'profesionales', 'serviceOptions', 'professionalOptions', 'editing', 'ticket', 'cita', 'atencionClinica', 'cajas', 'cajaSeleccionada', 'tiposDocumento', 'tipoDocumentoPredeterminado', 'medio_pagos', 'pos', 'tarjetas', 'bancos', 'billeteras', 'branch'));
+        $pacienteSeleccionado = $pacientes->firstWhere('id', $ticket->paciente_id);
+        $patientHistoryTimeline = $pacienteSeleccionado ? $this->historiaClinicaTimeline($pacienteSeleccionado, $branch) : collect();
+        return view('clinica.tickets.create', compact('pacientes', 'servicios', 'profesionales', 'serviceOptions', 'professionalOptions', 'editing', 'ticket', 'cita', 'atencionClinica', 'cajas', 'cajaSeleccionada', 'tiposDocumento', 'tipoDocumentoPredeterminado', 'medio_pagos', 'pos', 'tarjetas', 'bancos', 'billeteras', 'branch', 'pacienteSeleccionado', 'patientHistoryTimeline'));
     }
 
     public function store(Request $request)
@@ -370,7 +396,8 @@ class TicketClinicoController extends Controller
         unset($payment);
         $paymentValidator = validator(['payments' => $payments], [
             'payments' => 'present|array',
-            'payments.*.mediopago_id' => ['required', 'integer', Rule::exists('mediopago', 'id')->where('situacion', true)->whereNull('deleted_at')],
+            'payments.*.tipo' => 'nullable|in:Pagado,Deuda',
+            'payments.*.mediopago_id' => 'nullable|integer',
             'payments.*.monto' => 'required|numeric|gt:0|max:999999.99',
             'payments.*.numero' => 'nullable|string|max:100',
             'payments.*.notas' => 'nullable|string|max:255',
@@ -379,6 +406,19 @@ class TicketClinicoController extends Controller
         ]);
         if ($paymentValidator->fails()) {
             throw \Illuminate\Validation\ValidationException::withMessages(['detalles_movimientos_json' => 'Revisa los importes y medios de pago.']);
+        }
+        $deudaSinVencimiento = collect($payments)->contains(fn ($payment) =>
+            strcasecmp((string) ($payment['tipo'] ?? 'Pagado'), 'Deuda') === 0
+            && empty($payment['fecha_vencimiento'])
+        );
+        if ($deudaSinVencimiento) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['detalles_movimientos_json' => 'Indica la fecha de vencimiento de cada deuda para registrarla en cuentas por cobrar.']);
+        }
+        $metodosPagados = collect($payments)->filter(fn ($payment) => strcasecmp((string) ($payment['tipo'] ?? 'Pagado'), 'Deuda') !== 0);
+        $metodosIds = $metodosPagados->pluck('mediopago_id')->filter()->unique();
+        if ($metodosPagados->contains(fn ($payment) => empty($payment['mediopago_id']))
+            || Mediopago::where('situacion', true)->whereNull('deleted_at')->whereIn('id', $metodosIds)->count() !== $metodosIds->count()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['detalles_movimientos_json' => 'Selecciona un medio de pago activo para cada importe pagado.']);
         }
         $paymentTotal = round(collect($payments)->sum(fn ($payment) => (float) ($payment['monto'] ?? 0)), 2);
         $ticketTotal = round(collect($data['detalles'])->sum(function ($line) {
@@ -608,6 +648,7 @@ class TicketClinicoController extends Controller
                     if (!empty($item['pos'])) $cashDetail->update(['pos_id' => Pasarelapago::where('descripcion', trim($item['pos']))->value('id'), 'pos' => trim($item['pos'])]);
                 }
             }
+            app(CuentaCobrarpagarService::class)->sincronizarDesdeMovcajaId($cash->id);
             if ($document->abreviatura !== 'T') {
                 $invoiceDetails = collect($prepared)->map(fn ($detail) => [
                     'producto_id' => $detail['producto_id'],

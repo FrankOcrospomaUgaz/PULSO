@@ -98,8 +98,19 @@ $cajaTooltip = $cajaAperurada ? ($cajaAbierta ? 'Aperturada' : 'Cerrada') : 'Sin
             <a class="subheader">{{ $perfil->descripcion }}</a>
         </li>
 
+        <li class="sidenav-search-item">
+            <label class="sidenav-search" for="menuSearch">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <input id="menuSearch" type="search" autocomplete="off" placeholder="Buscar una opción..." aria-label="Buscar en el menú">
+            </label>
+        </li>
+
         {{-- Opciones dinámicas de menú --}}
         <ul id="menuOpciones"></ul>
+        <li id="menuSearchEmpty" class="sidenav-search-empty" hidden>
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <span>No encontramos opciones con esa búsqueda.</span>
+        </li>
 
         {{-- 🔹 Accesos rápidos en mobile --}}
         <li class="divider hide-on-large-only"></li>
@@ -247,7 +258,63 @@ $cajaTooltip = $cajaAperurada ? ($cajaAbierta ? 'Aperturada' : 'Cerrada') : 'Sin
 
             const elems = document.querySelectorAll(".collapsible");
             M.Collapsible.init(elems);
+            filtrarOpcionesMenu(document.getElementById('menuSearch')?.value || '');
         }
+
+        function filtrarOpcionesMenu(value) {
+            const menu = document.getElementById('menuOpciones');
+            const emptyState = document.getElementById('menuSearchEmpty');
+            if (!menu) return;
+            const query = String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('es');
+            const links = Array.from(menu.querySelectorAll('a.btn-cargar-crud'));
+            let matches = 0;
+
+            links.forEach(link => {
+                const moduleItem = link.closest('.sidebar-item');
+                const moduleHeader = moduleItem?.querySelector(':scope > .collapsible > li > .collapsible-header')?.textContent || '';
+                const typeHeader = link.closest('.collapsible-body')?.previousElementSibling?.textContent || '';
+                const optionItem = link.closest('li');
+                const text = `${moduleHeader} ${typeHeader} ${link.textContent || ''}`
+                    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
+                const visible = !query || text.includes(query);
+                if (optionItem) optionItem.hidden = !visible;
+                if (!visible) return;
+                matches++;
+                if (query) {
+                    const typeList = link.closest('.collapsible-body')?.parentElement?.parentElement;
+                    const moduleList = moduleItem?.querySelector(':scope > .collapsible');
+                    M.Collapsible.getInstance(typeList)?.open(0);
+                    M.Collapsible.getInstance(moduleList)?.open(0);
+                }
+            });
+
+            menu.querySelectorAll('.collapsible-body li.no-padding').forEach(typeItem => {
+                typeItem.hidden = !Array.from(typeItem.querySelectorAll('a.btn-cargar-crud')).some(link => !link.closest('li')?.hidden);
+            });
+            menu.querySelectorAll(':scope > li.sidebar-item').forEach(moduleItem => {
+                const hasVisibleOption = Array.from(moduleItem.querySelectorAll('a.btn-cargar-crud')).some(link => !link.closest('li')?.hidden);
+                moduleItem.hidden = !hasVisibleOption;
+            });
+
+            if (emptyState) emptyState.hidden = !query || matches > 0;
+        }
+
+        const menuSearch = document.getElementById('menuSearch');
+        menuSearch?.addEventListener('input', event => filtrarOpcionesMenu(event.target.value));
+        document.addEventListener('keydown', event => {
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+                event.preventDefault();
+                menuSearch?.focus();
+                if (!document.getElementById('slide-out')?.classList.contains('sidenav-fixed')) {
+                    M.Sidenav.getInstance(document.getElementById('slide-out'))?.open();
+                }
+            }
+            if (event.key === 'Escape' && document.activeElement === menuSearch) {
+                menuSearch.value = '';
+                filtrarOpcionesMenu('');
+                menuSearch.blur();
+            }
+        });
 
         function actualizarAccesoRapido(opcionesAccesoRapido) {
             const accesoRapidoPC = document.getElementById("accesoRapidoOpciones");
@@ -263,13 +330,19 @@ $cajaTooltip = $cajaAperurada ? ($cajaAbierta ? 'Aperturada' : 'Cerrada') : 'Sin
             if (!opcionesAccesoRapido || opcionesAccesoRapido.length === 0) return;
 
             opcionesAccesoRapido.forEach(opcion => {
+                const iconoAccesoRapido = (opcion.icono || '')
+                    .split(/\s+/)
+                    .filter(clase => clase && clase !== 'left' && clase !== 'right')
+                    .join(' ');
+
                 // PC
                 const listItemPC = document.createElement("li");
                 listItemPC.className = "hide-on-med-and-down tooltipped accesrapid";
                 listItemPC.setAttribute("data-tooltip", opcion.descripcion);
                 listItemPC.innerHTML = `
-                <a href="${opcion.url}" class="btn-cargar-crud" data-icono="${opcion.icono}" data-titulo="${opcion.descripcion}">
-                    <i class="${opcion.icono}"></i>
+                <a href="${opcion.url}" class="btn-cargar-crud" data-icono="${opcion.icono}" data-titulo="${opcion.descripcion}"
+                    style="display:flex;align-items:center;justify-content:center;width:64px;height:50px;padding:0;">
+                    <i class="${iconoAccesoRapido}" aria-hidden="true" style="width:1em;margin:0;text-align:center;"></i>
                 </a>`;
 
                 // Móvil con estilo collapsible igual al original

@@ -1945,6 +1945,20 @@ $productosConsumidos = DetMovventum::with(['igv', 'unidad'])
         $pdf->setOption('page-width', $widthMm . 'mm');
         $pdf->setOption('page-height', $heightMm . 'mm');
 
+        // En desarrollo local puede no estar instalado wkhtmltopdf. Mantener
+        // Snappy si el binario configurado existe y usar DomPDF como respaldo.
+        $snappyBinary = (string) config('snappy.pdf.binary', '');
+        if ($snappyBinary === '' || !is_file($snappyBinary) || !is_executable($snappyBinary)) {
+            $fallback = \Barryvdh\DomPDF\Facade\Pdf::loadView(
+                'movventa.comprobante_ticket',
+                compact('dataGeneral', 'dataDetalles', 'numero_comprobante', 'sucursal', 'xml_data', 'movventa')
+                    + ['renderFooterInline' => true]
+            );
+            $fallback->setPaper([0, 0, 200, $contenidoHeight + 30]);
+
+            return $fallback->stream("{$numero_comprobante}.pdf");
+        }
+
         // Descargar el archivo PDF
         return $pdf->stream("{$numero_comprobante}.pdf");
     }
@@ -2558,6 +2572,18 @@ $productosConsumidos = DetMovventum::with(['igv', 'unidad'])
                 'detail' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    private function generateNumeroMovcaja(int $sucursalId, int $cajaId, ?int $conceptoPagoId = null): string
+    {
+        $ultimoMovimiento = Movcaja::join('movimiento', 'movcaja.movimiento_id', '=', 'movimiento.id')
+            ->where('movcaja.sucursal_id', $sucursalId)
+            ->where('movcaja.caja_id', $cajaId)
+            ->when($conceptoPagoId !== null, fn ($query) => $query->where('movcaja.conceptopago_id', $conceptoPagoId))
+            ->orderBy('movimiento.numero', 'desc')
+            ->value('movimiento.numero');
+
+        return str_pad((string) (((int) $ultimoMovimiento) + 1), 8, '0', STR_PAD_LEFT);
     }
 
     private function normalizeCorreoAdmin($correoRaw): ?string

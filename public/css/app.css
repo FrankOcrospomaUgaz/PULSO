@@ -1082,6 +1082,7 @@ label {
     /* Asegura que no se aplique el top */
     bottom: 0 !important;
     /* Fija el modal a la parte inferior */
+    transform: none !important;
     margin: 0;
     max-height: 71.5%;
 }
@@ -1897,3 +1898,7 @@ table.dataTable.dtr-inline.collapsed>tbody>tr>td.dtr-control:before, table.dataT
 .clinica-document-search:hover{background:#173a7b!important}
 .clinica-document-search:disabled{opacity:.65;cursor:wait}
 @media(max-width:600px){.clinica-document-search-wrap{min-height:52px;justify-content:flex-start;padding-left:0!important}}
+.compra-opcion-checkbox{display:flex;align-items:center;min-height:80px;padding-top:0!important}
+.compra-opcion-checkbox label{display:inline-flex;align-items:center;min-height:54px;width:100%}
+.compra-opcion-checkbox label span{height:auto!important;line-height:1.35!important;color:#5f6b7a;font-weight:650;white-space:normal}
+@media(max-width:600px){.compra-opcion-checkbox{min-height:42px;padding-top:0!important;margin-bottom:8px}}
