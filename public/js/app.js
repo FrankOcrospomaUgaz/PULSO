@@ -823,6 +823,26 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Inicializar la paginación AJAX al cargar la página
     handlePagination();
+    // Los filtros de lotes reutilizan el cargador dinámico del CRUD para mantener
+    // la navegación AJAX, los filtros activos y la paginación sin recargar la página.
+    $(document).off('submit.farmaciaLotes', '#farmacia-lotes-filter-form');
+    $(document).on('submit.farmaciaLotes', '#farmacia-lotes-filter-form', function (event) {
+        event.preventDefault();
+        const form = this;
+        const url = new URL(form.action, window.location.origin);
+        new FormData(form).forEach((value, key) => {
+            const normalized = typeof value === 'string' ? value.trim() : value;
+            if (normalized !== '') url.searchParams.set(key, normalized);
+            else url.searchParams.delete(key);
+        });
+
+        cargarContenidoDinamicamente(url.toString()).catch(error => {
+            console.error('Error al filtrar los lotes de farmacia:', error);
+            if (typeof mostrarMensajeError === 'function') {
+                mostrarMensajeError('No se pudieron aplicar los filtros de vencimiento.');
+            }
+        });
+    });
     // Llama a reinicializarDataTables después de cargar el contenido dinámico o al inicializar la página
     reinicializarDataTables();
     if (esUrlIndiceHabitacion(window.location.pathname)) {

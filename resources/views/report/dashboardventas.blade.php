@@ -261,29 +261,6 @@
                                     </div>
                                 </div>
                             </div>
-
-
-
-                            <div class="col s12">
-                                <div class="card minicard">
-                                    <div class="card-content">
-                                        <span class="card-title"><i class="fa-solid fa-chart-pie left"></i>
-                                            Top de 10 habitaciones con más descuento
-                                            <button class="btn btn-floating tooltipped ml10 truncate right"
-                                                data-tooltip="Actualizar" type="button"
-                                                onclick="topProductosConDescuento();"><i
-                                                    class="fa-solid fa-arrow-rotate-right"></i></button></span>
-                                        <div class="row without-tb">
-                                            <div class="input-field col s12">
-                                                <div class="chart-container" style="position: relative; width:100%;">
-                                                    <div id="top-habitaciones-descuento"
-                                                        style="width: 100%; height: 400px;"></div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
                             <div class="col s12">
                                 <div class="card minicard">
                                     <div class="card-content">
@@ -303,27 +280,6 @@
                                     </div>
                                 </div>
                             </div>
-
-                            <div class="col s12">
-                                <div class="card minicard">
-                                    <div class="card-content">
-                                        <span class="card-title"><i class="fa-solid fa-chart-pie left"></i>
-                                            Top de 10 habitaciones dados como cortesía
-                                            <button class="btn btn-floating tooltipped ml10 truncate right"
-                                                data-tooltip="Actualizar" type="button"
-                                                onclick="topHabitacionesConCortesia();"><i
-                                                    class="fa-solid fa-arrow-rotate-right"></i></button></span>
-                                        <div class="row without-tb">
-                                            <div class="input-field col s12">
-                                                <div class="chart-container" style="position: relative; width:100%;">
-                                                    <div id="top-habitaciones-cortesia" style="width: 100%; height: 530px;">
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -333,11 +289,9 @@
     <input type="hidden" id="descuentos_usuario_data" value='@json($descuentosPorUsuario)'>
     <input type="hidden" id="cortesias_usuario_data" value='@json($cortesiasPorUsuario)'>
     <input type="hidden" id="cortesias_persona_data" value='@json($cortesiasPorPersona)'>
-    <input type="hidden" id="top_habitaciones_cortesia_data" value='@json($topHabitacionesCortesia)'>
     <input type="hidden" id="tipos_documento_data" value='@json($ventasPorTipoDocumento)'>
     <input type="hidden" id="descuentos_persona_data" value='@json($descuentosPorPersona)'>
     <input type="hidden" id="evolucion_tipos_documento_ventas_data" value='@json($ventasAgrupadas)' />
     <input type="hidden" id="evolucion_ventas_data" value='@json($evolucionVentas)'>
-    <input type="hidden" id="top_habitaciones_descuento_data" value='@json($topHabitacionesDescuento)'>
 
 @endsection

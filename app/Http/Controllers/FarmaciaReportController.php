@@ -20,6 +20,11 @@ class FarmaciaReportController extends Controller
     public function index(Request $request)
     {
         $branch = $this->branchId();
+        $dates = $request->validate([
+            'vencimiento_desde' => 'nullable|date',
+            'vencimiento_hasta' => 'nullable|date|after_or_equal:vencimiento_desde',
+            'estado_vencimiento' => 'nullable|in:vencido,vigente',
+        ]);
         $filter = $request->query('filtro', 'todos');
         abort_unless(in_array($filter, ['todos', 'por-vencer', 'vencidos', 'stock-bajo'], true), 422);
         $perPage = (int) $request->query('perPage', 10);
@@ -65,6 +70,10 @@ class FarmaciaReportController extends Controller
         if ($filter === 'por-vencer') $query->whereBetween('lote.fecha_vencimiento', [$hoy, $limite]);
         if ($filter === 'vencidos') $query->where('lote.fecha_vencimiento', '<', $hoy);
         if ($filter === 'stock-bajo') $query->whereRaw('COALESCE(rel.stockminimo, 0) > 0 AND COALESCE(stock.stockbase, 0) <= rel.stockminimo');
+        if (($dates['estado_vencimiento'] ?? null) === 'vencido') $query->whereNotNull('lote.fecha_vencimiento')->whereDate('lote.fecha_vencimiento', '<', $hoy);
+        if (($dates['estado_vencimiento'] ?? null) === 'vigente') $query->whereNotNull('lote.fecha_vencimiento')->whereDate('lote.fecha_vencimiento', '>=', $hoy);
+        if (!empty($dates['vencimiento_desde'])) $query->whereDate('lote.fecha_vencimiento', '>=', $dates['vencimiento_desde']);
+        if (!empty($dates['vencimiento_hasta'])) $query->whereDate('lote.fecha_vencimiento', '<=', $dates['vencimiento_hasta']);
         if ($request->filled('q')) $query->where(function ($q) use ($request) {
             $term = '%'.mb_strtolower(trim($request->query('q'))).'%';
             $q->whereRaw('LOWER(producto.descripcion) LIKE ?', [$term])
